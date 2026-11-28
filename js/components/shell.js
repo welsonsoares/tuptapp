@@ -227,7 +227,7 @@ export function bindShellEvents(container) {
 
   container.querySelector('[data-action="logout"]')?.addEventListener('click', async () => {
     await supabaseService.signOut();
-    router.navigate('login', { resetHistory: true });
+    router.navigate('public-area', { resetHistory: true });
     showToast('Sessão encerrada.');
   });
 

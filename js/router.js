@@ -2,7 +2,7 @@ import { store } from './store.js';
 
 class Router {
   constructor() {
-    this.current = 'login';
+    this.current = 'public-area';
     this.history = [];
     this.onRender = null;
   }
@@ -13,7 +13,7 @@ class Router {
     if (user) {
       this.current = user.perfil === 'admin' ? 'admin-dashboard' : 'medium-home';
     } else {
-      this.current = 'login';
+      this.current = 'public-area';
     }
     this.render();
   }
@@ -35,7 +35,7 @@ class Router {
       this.current = this.history.pop();
     } else {
       const user = store.state.user;
-      this.current = user ? (user.perfil === 'admin' ? 'admin-dashboard' : 'medium-home') : 'login';
+      this.current = user ? (user.perfil === 'admin' ? 'admin-dashboard' : 'medium-home') : 'public-area';
     }
     this.render();
   }

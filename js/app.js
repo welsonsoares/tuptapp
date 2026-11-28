@@ -117,7 +117,10 @@ function renderScreen(route) {
 async function bootstrap() {
   if (isSupabaseConfigured()) {
     try {
-      await supabaseService.initSession();
+      const profile = await supabaseService.initSession();
+      if (!profile) {
+        await supabaseService.syncPublicData();
+      }
     } catch (err) {
       console.warn('Erro ao inicializar sessão Supabase:', err);
     }

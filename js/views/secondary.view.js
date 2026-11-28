@@ -399,7 +399,7 @@ export function bindSecondaryEvents(container) {
   container.querySelectorAll('[data-action="logout"]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       await supabaseService.signOut();
-      router.navigate('login', { resetHistory: true });
+      router.navigate('public-area', { resetHistory: true });
       showToast('Sessão encerrada.');
     });
   });
