@@ -9,7 +9,7 @@ const initialSeed = {
     pixKey: 'pix@tupta.org.br',
     pixBeneficiario: 'Tenda de Umbanda Pai Tomé das Almas',
     pixEventoBeneficente: 'Feijoada & Roda de Samba Pró-Terreno TUPTA',
-    endereco: 'Rua das Almas Benditas, 108 — Centro (Consulte a Direção para confirmação)',
+    endereco: 'ADE Q 4 Conjunto D Lote 12, Pró-DF - PSUL - Ceilandia',
     horariosGiras: 'Quartas e Sábados · Portões abertos às 18h30 · Início da Gira às 19h00',
     boasVindasPublica:
       'Seja bem-vindo(a) à Tenda de Umbanda Pai Tomé das Almas. Nossa casa é um espaço de caridade gratuita, respeito, acolhimento e fé nos Orixás e Guias de Luz.',
@@ -404,7 +404,7 @@ function loadState() {
     return {
       ...cloneData(initialSeed),
       ...parsed,
-      houseConfig: { ...cloneData(initialSeed.houseConfig), ...(parsed.houseConfig || {}) },
+      houseConfig: cloneData(initialSeed.houseConfig),
       adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) }
     };
   } catch {
