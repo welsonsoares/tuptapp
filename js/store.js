@@ -7,6 +7,43 @@ const initialSeed = {
   selectedCompetencia: '2026-11',
   selectedCalendarMonth: '2026-11',
   selectedCalendarDay: 15,
+  apostilasPdf: [
+    {
+      id: 'ap-pdf-1',
+      slug: 'iniciantes',
+      titulo: 'Apostila de Estudo para Médiuns Iniciantes',
+      subtitulo: 'Fundamentos da Umbanda, raízes Bantu e Gêge, Orixás, Sete Linhas, velas, guias e conduta.',
+      arquivo_path: 'apostila-iniciantes.pdf',
+      total_paginas: 54,
+      ordem: 1,
+      ativo: true
+    },
+    {
+      id: 'ap-pdf-2',
+      slug: 'desenvolvimento',
+      titulo: 'Apostila para Médiuns em Desenvolvimento',
+      subtitulo: 'Abertura de trabalhos, cruzamento da banda, pontos cantados, banhos de descarrego e preceitos.',
+      arquivo_path: 'apostila-desenvolvimento.pdf',
+      total_paginas: 61,
+      ordem: 2,
+      ativo: true
+    },
+    {
+      id: 'ap-pdf-3',
+      slug: 'limpeza',
+      titulo: 'Passo a Passo de Limpeza da T.U.P.T.A.',
+      subtitulo: 'Escala de quartas e sábados e procedimentos ritualísticos de limpeza por setor do terreiro.',
+      arquivo_path: 'apostila-limpeza.pdf',
+      total_paginas: 11,
+      ordem: 3,
+      ativo: true
+    }
+  ],
+  apostilasLiberacoes: [
+    { id: 'lib-demo-1', apostila_id: 'ap-pdf-1', medium_id: 'med-1', liberado_em: '2026-11-15T10:00:00Z' },
+    { id: 'lib-demo-2', apostila_id: 'ap-pdf-2', medium_id: 'med-1', liberado_em: '2026-11-15T10:00:00Z' },
+    { id: 'lib-demo-3', apostila_id: 'ap-pdf-1', medium_id: 'med-2', liberado_em: '2026-11-15T10:00:00Z' }
+  ],
   houseConfig: {
     pixKey: 'pix@tupta.org.br',
     pixBeneficiario: 'Tenda de Umbanda Pai Tomé das Almas',
@@ -563,6 +600,26 @@ export const store = {
     return this.state.termosAssinados.some(
       (t) => t.profile_id === uid && t.tipo_termo === tipoTermo && t.aceito
     );
+  },
+
+  hasApostilaAccess(apostilaId, mediumId = this.state.user?.uid) {
+    if (!mediumId) return false;
+    if (mediumId === this.state.user?.uid && this.state.user?.perfil === 'admin') return true;
+    const med = this.state.mediums.find((m) => m.id === mediumId);
+    if (med?.role === 'admin') return true;
+    return (this.state.apostilasLiberacoes || []).some(
+      (l) => l.apostila_id === apostilaId && l.medium_id === mediumId
+    );
+  },
+
+  getAuthorizedApostilasPdf() {
+    const u = this.state.user;
+    if (!u || u.status !== 'ativo') return [];
+    const list = (this.state.apostilasPdf || [])
+      .filter((a) => a.ativo !== false)
+      .sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+    if (u.perfil === 'admin') return list;
+    return list.filter((a) => this.hasApostilaAccess(a.id, u.uid));
   },
 
   registerFeePayment(

@@ -134,7 +134,9 @@ export const supabaseService = {
       client.from('termos_assinados').select('*').order('assinado_em', { ascending: false }),
       client.from('apostila_conteudos').select('*').order('ordem'),
       client.from('mensagens_direcao').select('*').order('created_at', { ascending: false }),
-      client.from('mensalidades').select('*, pagamentos_mensalidade(*)').eq('medium_id', user.uid)
+      client.from('mensalidades').select('*, pagamentos_mensalidade(*)').eq('medium_id', user.uid),
+      client.from('apostilas_pdf').select('*').order('ordem'),
+      client.from('apostilas_liberacoes').select('*').order('liberado_em', { ascending: false })
     ];
 
     if (isAdmin) {
@@ -144,7 +146,7 @@ export const supabaseService = {
     }
 
     const results = await Promise.all(queries);
-    const [evRes, comRes, obrRes, termRes, apRes, msgRes, mensRes, profRes, preRes, barcRes] = results;
+    const [evRes, comRes, obrRes, termRes, apRes, msgRes, mensRes, apPdfRes, apLibRes, profRes, preRes, barcRes] = results;
 
     if (Array.isArray(evRes?.data)) {
       store.state.eventos = evRes.data.map((e) => ({
@@ -182,6 +184,14 @@ export const supabaseService = {
     } else if (apRes?.error) {
       // RLS bloqueia inativos/consulentes
       store.state.apostilaConteudos = [];
+    }
+
+    if (Array.isArray(apPdfRes?.data) && apPdfRes.data.length > 0) {
+      store.state.apostilasPdf = apPdfRes.data;
+    }
+
+    if (Array.isArray(apLibRes?.data)) {
+      store.state.apostilasLiberacoes = apLibRes.data;
     }
 
     if (Array.isArray(msgRes?.data)) {
@@ -490,6 +500,112 @@ export const supabaseService = {
     store.recomputeAdminStats();
     store.save();
     return { ok: true };
+  },
+
+  async toggleApostilaLiberacao(mediumId, apostilaId, liberar) {
+    const user = store.state.user;
+    if (!user || user.perfil !== 'admin') {
+      return { ok: false, error: 'Apenas a Direção pode alterar liberações de apostilas.' };
+    }
+
+    const client = getSupabaseClient();
+    if (client) {
+      if (liberar) {
+        const { data, error } = await client
+          .from('apostilas_liberacoes')
+          .upsert(
+            {
+              apostila_id: apostilaId,
+              medium_id: mediumId,
+              liberado_por: user.uid
+            },
+            { onConflict: 'apostila_id,medium_id' }
+          )
+          .select()
+          .single();
+        if (error) return { ok: false, error: error.message };
+        if (data) {
+          store.state.apostilasLiberacoes = [
+            data,
+            ...(store.state.apostilasLiberacoes || []).filter(
+              (l) => !(l.apostila_id === apostilaId && l.medium_id === mediumId)
+            )
+          ];
+          store.save();
+          return { ok: true };
+        }
+      } else {
+        const { error } = await client
+          .from('apostilas_liberacoes')
+          .delete()
+          .eq('apostila_id', apostilaId)
+          .eq('medium_id', mediumId);
+        if (error) return { ok: false, error: error.message };
+      }
+    }
+
+    if (liberar) {
+      const exists = (store.state.apostilasLiberacoes || []).some(
+        (l) => l.apostila_id === apostilaId && l.medium_id === mediumId
+      );
+      if (!exists) {
+        store.state.apostilasLiberacoes.unshift({
+          id: `lib-${Date.now()}`,
+          apostila_id: apostilaId,
+          medium_id: mediumId,
+          liberado_por: user.uid,
+          liberado_em: new Date().toISOString()
+        });
+      }
+    } else {
+      store.state.apostilasLiberacoes = (store.state.apostilasLiberacoes || []).filter(
+        (l) => !(l.apostila_id === apostilaId && l.medium_id === mediumId)
+      );
+    }
+
+    store.save();
+    return { ok: true };
+  },
+
+  async getApostilaSignedUrl(apostila, { download = false } = {}) {
+    const user = store.state.user;
+    if (!user || user.status !== 'ativo') {
+      return { ok: false, error: 'Acesso restrito a integrantes ativos.' };
+    }
+
+    if (!store.hasApostilaAccess(apostila.id, user.uid)) {
+      return { ok: false, error: 'Esta apostila ainda não foi liberada para o seu cadastro pela Direção.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, demo: true, error: 'Modo Demonstração ativo: conecte o Supabase para carregar o PDF real do bucket.' };
+    }
+
+    const options = download ? { download: `${apostila.arquivo_path || apostila.slug + '.pdf'}` } : {};
+    const { data, error } = await client.storage
+      .from('apostilas-pdf')
+      .createSignedUrl(apostila.arquivo_path, 300, options);
+
+    if (error || !data?.signedUrl) {
+      return {
+        ok: false,
+        error: error?.message || `Arquivo "${apostila.arquivo_path}" não encontrado no bucket apostilas-pdf.`
+      };
+    }
+
+    return { ok: true, url: data.signedUrl };
+  },
+
+  async getTermSignaturePreviewUrl(assinaturaUrl) {
+    if (!assinaturaUrl) return '';
+    if (assinaturaUrl.startsWith('data:') || assinaturaUrl.startsWith('http')) return assinaturaUrl;
+    const client = getSupabaseClient();
+    if (!client) return '';
+    const { data } = await client.storage
+      .from('assinaturas-digitais')
+      .createSignedUrl(assinaturaUrl, 300);
+    return data?.signedUrl || '';
   },
 
   async saveTermSignature({ tipo_termo, blob, dataUrl }) {

@@ -1,0 +1,700 @@
+import { supabase, isSupabaseConfigured } from './supabase-config.js';
+
+const STORAGE_KEY = 'tupta_app_demo_v2';
+
+const initialSeed = {
+  user: null, // { uid, nome, email, perfil: 'admin' | 'medium', role: 'consulente' | 'pre_medium' | 'medium' | 'admin', status: 'ativo' | 'inativo', funcaoCasa, telefone, data_nascimento, sexo, orixas_guias, diario_espiritual }
+  selectedCompetencia: '2026-11',
+  selectedCalendarMonth: '2026-11',
+  selectedCalendarDay: 15,
+  apostilasPdf: [
+    {
+      id: 'ap-pdf-1',
+      slug: 'iniciantes',
+      titulo: 'Apostila de Estudo para Médiuns Iniciantes',
+      subtitulo: 'Fundamentos da Umbanda, raízes Bantu e Gêge, Orixás, Sete Linhas, velas, guias e conduta.',
+      arquivo_path: 'apostila-iniciantes.pdf',
+      total_paginas: 54,
+      ordem: 1,
+      ativo: true
+    },
+    {
+      id: 'ap-pdf-2',
+      slug: 'desenvolvimento',
+      titulo: 'Apostila para Médiuns em Desenvolvimento',
+      subtitulo: 'Abertura de trabalhos, cruzamento da banda, pontos cantados, banhos de descarrego e preceitos.',
+      arquivo_path: 'apostila-desenvolvimento.pdf',
+      total_paginas: 61,
+      ordem: 2,
+      ativo: true
+    },
+    {
+      id: 'ap-pdf-3',
+      slug: 'limpeza',
+      titulo: 'Passo a Passo de Limpeza da T.U.P.T.A.',
+      subtitulo: 'Escala de quartas e sábados e procedimentos ritualísticos de limpeza por setor do terreiro.',
+      arquivo_path: 'apostila-limpeza.pdf',
+      total_paginas: 11,
+      ordem: 3,
+      ativo: true
+    }
+  ],
+  apostilasLiberacoes: [
+    { id: 'lib-demo-1', apostila_id: 'ap-pdf-1', medium_id: 'med-1', liberado_em: '2026-11-15T10:00:00Z' },
+    { id: 'lib-demo-2', apostila_id: 'ap-pdf-2', medium_id: 'med-1', liberado_em: '2026-11-15T10:00:00Z' },
+    { id: 'lib-demo-3', apostila_id: 'ap-pdf-1', medium_id: 'med-2', liberado_em: '2026-11-15T10:00:00Z' }
+  ],
+  houseConfig: {
+    pixKey: 'pix@tupta.org.br',
+    pixBeneficiario: 'Tenda de Umbanda Pai Tomé das Almas',
+    pixEventoBeneficente: 'Feijoada & Roda de Samba Pró-Terreno TUPTA',
+    endereco: 'ADE Q 4 Conjunto D Lote 12, Pró-DF - PSUL - Ceilandia',
+    horariosGiras: 'Quartas e Sábados · Portões abertos às 18h30 · Início da Gira às 19h00',
+    boasVindasPublica:
+      'Seja bem-vindo(a) à Tenda de Umbanda Pai Tomé das Almas. Nossa casa é um espaço de caridade gratuita, respeito, acolhimento e fé nos Orixás e Guias de Luz.',
+    vestimentaRegras: [
+      'Consulentes e visitantes devem priorizar roupas brancas ou em tons claros, confortáveis e discretas.',
+      'Evitar roupas curtas, decotes acentuados, transparências ou peças pretas/escuras durante as giras de caridade.',
+      'Ao entrar no espaço sagrado de atendimento, retirar calçados quando orientado pelos cambones.',
+      'Mantenha o celular no silencioso e preserve o recolhimento e respeito durante os pontos e passes.'
+    ]
+  },
+  mediums: [
+    {
+      id: 'demo-admin',
+      nome: 'Pai Felipe de Oxalá',
+      email: 'admin@tupta.org.br',
+      telefone: '(11) 99999-0001',
+      data_nascimento: '1985-04-12',
+      sexo: 'Masculino',
+      role: 'admin',
+      status: 'ativo',
+      funcao: 'Dirigente / Pai de Santo',
+      orixas_guias: { frente: 'Oxalá', junto: 'Ogum', guiaChefe: 'Pai Tomé das Almas' },
+      diario_espiritual: 'Anotações de condução da corrente e firmeza de congá.',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    },
+    {
+      id: 'med-1',
+      nome: 'Ana Clara Souza',
+      email: 'anaclara@tupta.org.br',
+      telefone: '(11) 98888-1122',
+      data_nascimento: '1993-08-19',
+      sexo: 'Feminino',
+      role: 'medium',
+      status: 'ativo',
+      funcao: 'Cambone',
+      orixas_guias: { frente: 'Iansã', junto: 'Oxóssi', guiaChefe: 'Vó Maria Conga' },
+      diario_espiritual: 'Desenvolvimento firme com Caboclo Pena Branca na última quarta-feira.',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    },
+    {
+      id: 'med-2',
+      nome: 'Carlos Eduardo Lima',
+      email: 'carlos@tupta.org.br',
+      telefone: '(11) 97777-2233',
+      data_nascimento: '1989-02-05',
+      sexo: 'Masculino',
+      role: 'medium',
+      status: 'ativo',
+      funcao: 'Médium de Corrente',
+      orixas_guias: { frente: 'Ogum', junto: 'Xangô', guiaChefe: 'Caboclo Sete Flechas' },
+      diario_espiritual: '',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    },
+    {
+      id: 'med-3',
+      nome: 'Mariana Oliveira',
+      email: 'mariana@tupta.org.br',
+      telefone: '(11) 96666-3344',
+      data_nascimento: '1996-11-23',
+      sexo: 'Feminino',
+      role: 'medium',
+      status: 'ativo',
+      funcao: 'Ogã',
+      orixas_guias: { frente: 'Oxum', junto: 'Oxóssi', guiaChefe: 'Cabocla Jurema' },
+      diario_espiritual: '',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    },
+    {
+      id: 'med-4',
+      nome: 'João Pedro Santos',
+      email: 'joaopedro@tupta.org.br',
+      telefone: '(11) 95555-4455',
+      data_nascimento: '2000-06-14',
+      sexo: 'Masculino',
+      role: 'pre_medium',
+      status: 'ativo',
+      funcao: 'Pré-Médium (Barco de Búzios)',
+      orixas_guias: { frente: 'A confirmar nos búzios', junto: '', guiaChefe: '' },
+      diario_espiritual: '',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    },
+    {
+      id: 'med-5',
+      nome: 'Fernanda Ribeiro',
+      email: 'fernanda@tupta.org.br',
+      telefone: '(11) 94444-5566',
+      data_nascimento: '1991-01-30',
+      sexo: 'Feminino',
+      role: 'medium',
+      status: 'inativo',
+      funcao: 'Médium de Corrente',
+      orixas_guias: { frente: 'Iemanjá', junto: 'Oxalá', guiaChefe: 'Marinheiro Zé' },
+      diario_espiritual: 'Histórico preservado durante afastamento temporário.',
+      valorPadrao: 100,
+      vencimentoDia: 10
+    }
+  ],
+  preCadastros: [
+    {
+      id: 'pre-1',
+      nome: 'Beatriz Almeida',
+      telefone: '(11) 98123-4567',
+      email: 'beatriz.almeida@exemplo.com',
+      mensagem: 'Frequento as giras há 6 meses e gostaria de participar do próximo barco de búzios.',
+      status: 'pendente',
+      created_at: '2026-11-18T14:20:00Z'
+    },
+    {
+      id: 'pre-2',
+      nome: 'Rafael Costa',
+      telefone: '(11) 98234-5678',
+      email: 'rafael.costa@exemplo.com',
+      mensagem: 'Tenho interesse em iniciar meu desenvolvimento mediúnico na casa.',
+      status: 'em_barco',
+      created_at: '2026-11-10T10:15:00Z'
+    }
+  ],
+  barcos: [
+    {
+      id: 'barco-1',
+      nome_barco: 'Barco de Dezembro / 2026',
+      data_jogo: '2026-12-12',
+      valor: 250,
+      lista_materiais: '1 metro de morim branco, 2 velas brancas de 7 dias, 1 sabão da costa, toalha branca de rosto.',
+      status: 'aberto',
+      participantes: [
+        {
+          id: 'bp-1',
+          barco_id: 'barco-1',
+          profile_id: 'med-4',
+          pre_cadastro_id: null,
+          nome: 'João Pedro Santos',
+          valor_pago: 250,
+          confirmado: true
+        },
+        {
+          id: 'bp-2',
+          barco_id: 'barco-1',
+          profile_id: null,
+          pre_cadastro_id: 'pre-2',
+          nome: 'Rafael Costa',
+          valor_pago: 125,
+          confirmado: false
+        }
+      ]
+    }
+  ],
+  obrigacoes: [
+    {
+      id: 'obr-1',
+      medium_id: 'med-1',
+      tipo: 'buzios',
+      data_realizacao: '2024-05-18',
+      observacoes: 'Jogo inicial com Pai Felipe — confirmação de Iansã na frente.',
+      registrado_por: 'demo-admin'
+    },
+    {
+      id: 'obr-2',
+      medium_id: 'med-1',
+      tipo: 'anjo_guarda',
+      data_realizacao: '2024-09-07',
+      observacoes: 'Firmeza de Anjo da Guarda realizada com êxito.',
+      registrado_por: 'demo-admin'
+    },
+    {
+      id: 'obr-3',
+      medium_id: 'demo-medium',
+      tipo: 'buzios',
+      data_realizacao: '2025-03-15',
+      observacoes: 'Jogo de entrada na corrente mediúnica.',
+      registrado_por: 'demo-admin'
+    },
+    {
+      id: 'obr-4',
+      medium_id: 'demo-medium',
+      tipo: 'batismo',
+      data_realizacao: '2025-11-20',
+      observacoes: 'Batismo na corrente do TUPTA.',
+      registrado_por: 'demo-admin'
+    }
+  ],
+  termosAssinados: [
+    {
+      id: 'termo-1',
+      profile_id: 'med-1',
+      tipo_termo: 'lgpd_sigilo',
+      aceito: true,
+      assinatura_url: '',
+      user_agent: 'Demo Browser',
+      assinado_em: '2026-01-15T19:30:00Z'
+    }
+  ],
+  apostilaConteudos: [
+    {
+      id: 'ap-1',
+      categoria: 'fundamentos',
+      titulo: 'Os Sete Princípios da Corrente do TUPTA',
+      conteudo:
+        'A corrente mediúnica sustenta-se na disciplina, humildade, caridade gratuita, sigilo absoluto sobre os atendimentos, pontualidade nas giras, preparo espiritual prévio e respeito à hierarquia da casa.\n\nNenhum ensinamento interno deve ser reproduzido ou compartilhado fora da corrente autorizada.',
+      ordem: 1
+    },
+    {
+      id: 'ap-2',
+      categoria: 'fundamentos',
+      titulo: 'Conduta no Congá e Preparação Pré-Gira',
+      conteudo:
+        'Antes de adentrar o Congá, recomenda-se abster-se de álcool e carnes vermelhas nas 24h anteriores, vestir traje branco limpo e passado, higienizar-se com banho de ervas indicado pela direção e bater cabeça com concentração.',
+      ordem: 2
+    },
+    {
+      id: 'ap-3',
+      categoria: 'pontos',
+      titulo: 'Ponto de Abertura e Saudação a Pai Tomé',
+      conteudo:
+        'Eu abro a nossa gira com Deus e Nossa Senhora,\nEu abro a nossa gira, Samborê Pemba, folha da Jurema.\n\nPai Tomé das Almas vem nos abençoar,\nTrazendo paz, firmeza e luz pro nosso congá.',
+      ordem: 1
+    },
+    {
+      id: 'ap-4',
+      categoria: 'pontos',
+      titulo: 'Ponto de Defumação da Casa',
+      conteudo:
+        'Defuma com as ervas da Jurema,\nDefuma com arruda e guiné,\nBenjoin, alecrim e alfazema,\nVamos defumar filhos de fé.',
+      ordem: 2
+    },
+    {
+      id: 'ap-5',
+      categoria: 'ervas_banhos',
+      titulo: 'Banho de Descarrego (Limpeza Energética)',
+      conteudo:
+        'Ervas: Arruda, Guiné, Espada-de-São-Jorge e Alecrim.\n\nPreparo: Macerar as ervas frescas em água fria ou morna com concentração e oração. Após o banho de higiene normal, despejar do pescoço para baixo (nunca na cabeça sem orientação direta do Pai de Santo).',
+      ordem: 1
+    },
+    {
+      id: 'ap-6',
+      categoria: 'ervas_banhos',
+      titulo: 'Banho de Energização e Acalento (Oxalá / Oxum)',
+      conteudo:
+        'Ervas: Folhas de Boldo (Tapete de Oxalá), Manjericão, Alfazema e pétalas de Rosa Branca.\n\nIndicado antes de trabalhos de desenvolvimento mediúnico para trazer serenidade, clareza mental e equilíbrio vibratório.',
+      ordem: 2
+    },
+    {
+      id: 'ap-7',
+      categoria: 'orixas',
+      titulo: 'Oxalá — Fé, Paz e Equilíbrio da Tenda',
+      conteudo:
+        'Oxalá é o Orixá maior da criação, associado à paz, à paciência e à luz branca que unifica todas as linhas de trabalho da Umbanda. Sua saudação na casa é "Êpa Babá!".',
+      ordem: 1
+    },
+    {
+      id: 'ap-8',
+      categoria: 'orixas',
+      titulo: 'Pretos Velhos — Humildade e Sabedoria das Almas',
+      conteudo:
+        'Linha de trabalho regida sob a irradiação de Pai Tomé das Almas e demais Pretos e Pretas Velhas. Ensinam o perdão, a paciência, a firmeza silenciosa e o poder da oração simples. Saudação: "Adorei as Almas!".',
+      ordem: 2
+    }
+  ],
+  mensagensDirecao: [
+    {
+      id: 'msg-1',
+      remetente_id: 'demo-medium',
+      remetente_nome: 'Médium',
+      tipo: 'duvida_pai',
+      assunto: 'Dúvida sobre banho antes da gira de sábado',
+      mensagem: 'Bênção, Pai Felipe! Posso tomar banho de manjericão com alecrim antes da gira de sábado?',
+      resposta_direcao: 'Deus te abençoe! Pode sim, do pescoço para baixo com muita calma e oração. Axé!',
+      respondido_em: '2026-11-14T15:00:00Z',
+      created_at: '2026-11-14T11:30:00Z'
+    }
+  ],
+  adminStats: {
+    mediunsAtivos: 24,
+    mensalidadesPagas: 18,
+    mensalidadesPendentes: 6,
+    totalRecebidoMes: 1800
+  },
+  mensalidades: {
+    '2026-11': {
+      competencia: '2026-11',
+      vencimentoDia: 10,
+      valorTotal: 100,
+      valorPago: 50,
+      status: 'pendente',
+      observacoes: 'Pagamento parcial de R$ 50,00 realizado em 12/11. Restam R$ 50,00 para quitação!',
+      pagamentos: [
+        {
+          id: 'pag-1',
+          data: '2026-11-12',
+          valor: 50,
+          descricao: 'Pagamento parcial',
+          forma: 'Pix',
+          comprovante_url: '',
+          comprovante_nome: 'comprovante-nov-parcial.png',
+          status_validacao: 'validado'
+        }
+      ]
+    },
+    '2026-10': {
+      competencia: '2026-10',
+      vencimentoDia: 10,
+      valorTotal: 100,
+      valorPago: 100,
+      status: 'pago',
+      observacoes: 'Mensalidade de Outubro quitada integralmente.',
+      pagamentos: [
+        {
+          id: 'pag-0',
+          data: '2026-10-09',
+          valor: 100,
+          descricao: 'Quitação integral',
+          forma: 'Pix',
+          comprovante_url: '',
+          comprovante_nome: 'comprovante-out.pdf',
+          status_validacao: 'validado'
+        }
+      ]
+    }
+  },
+  eventos: [
+    {
+      id: 'ev-1',
+      data: '2026-11-04',
+      titulo: 'Gira de Preto Velho',
+      horario: 'A partir das 19h',
+      tipo: 'gira',
+      visibilidade: 'publico',
+      descricao: 'Gira aberta ao público com atendimento dos Pretos Velhos. Traje branco para a corrente.'
+    },
+    {
+      id: 'ev-2',
+      data: '2026-11-15',
+      titulo: 'Reunião Administrativa',
+      horario: 'Às 18h',
+      tipo: 'reuniao',
+      visibilidade: 'mediuns',
+      descricao: 'Alinhamento mensal da diretoria e organização das giras de encerramento do ano.'
+    },
+    {
+      id: 'ev-3',
+      data: '2026-11-28',
+      titulo: 'Gira de Quimbanda',
+      horario: 'A partir das 19h',
+      tipo: 'gira',
+      visibilidade: 'publico',
+      descricao: 'Trabalho com Exus e Pombagiras. Chegada dos médiuns às 18h para preparação.'
+    },
+    {
+      id: 'ev-4',
+      data: '2026-12-06',
+      titulo: 'Feijoada Beneficente & Roda de Samba Pró-Terreno',
+      horario: 'Das 12h às 18h',
+      tipo: 'gira',
+      visibilidade: 'publico',
+      descricao: 'Evento beneficente aberto à comunidade para arrecadação em prol do terreno próprio do TUPTA.'
+    }
+  ],
+  comunicados: [
+    {
+      id: 'com-1',
+      titulo: 'Gira de Preto Velho',
+      resumo: 'Dia 04/11, a partir das 19h. Contamos com a presença de todos!',
+      data: '2026-11-01',
+      imagem: './assets/gira-cafe.svg',
+      visibilidade: 'publico'
+    },
+    {
+      id: 'com-2',
+      titulo: 'Mutirão de Limpeza do Congá',
+      resumo: 'Sábado às 14h faremos a limpeza geral e organização das velas da casa.',
+      data: '2026-11-10',
+      imagem: './assets/banner-conga.svg',
+      visibilidade: 'mediuns'
+    }
+  ]
+};
+
+function cloneData(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return cloneData(initialSeed);
+    const parsed = JSON.parse(raw);
+    return {
+      ...cloneData(initialSeed),
+      ...parsed,
+      houseConfig: cloneData(initialSeed.houseConfig),
+      adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) }
+    };
+  } catch {
+    return cloneData(initialSeed);
+  }
+}
+
+export const store = {
+  state: loadState(),
+  listeners: new Set(),
+
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  },
+
+  save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    } catch {
+      // Ignora erro de quota se armazenamento estiver restrito
+    }
+    this.listeners.forEach((fn) => fn(this.state));
+  },
+
+  recomputeAdminStats() {
+    const ativos = this.state.mediums.filter((m) => m.status === 'ativo' && m.role !== 'consulente').length;
+    this.state.adminStats.mediunsAtivos = ativos;
+  },
+
+  loginAs(perfil, nomeCustom, extra = {}) {
+    const isAdmin = perfil === 'admin';
+    const isInactiveDemo = extra.status === 'inativo';
+    this.state.user = isAdmin
+      ? {
+          uid: 'demo-admin',
+          nome: nomeCustom || 'Pai Felipe (Administração)',
+          email: 'admin@tupta.org.br',
+          perfil: 'admin',
+          role: 'admin',
+          status: 'ativo',
+          funcaoCasa: 'Dirigente / Tesouraria',
+          diario_espiritual: 'Registro administrativo e espiritual da direção.',
+          orixas_guias: { frente: 'Oxalá', junto: 'Ogum', guiaChefe: 'Pai Tomé das Almas' },
+          ...extra
+        }
+      : {
+          uid: extra.uid || 'demo-medium',
+          nome: nomeCustom || 'Médium',
+          email: extra.email || 'medium@tupta.org.br',
+          perfil: 'medium',
+          role: extra.role || 'medium',
+          status: isInactiveDemo ? 'inativo' : 'ativo',
+          funcaoCasa: extra.funcaoCasa || 'Médium de Corrente',
+          diario_espiritual:
+            extra.diario_espiritual ||
+            'Desenvolvimento com Caboclo e Preto Velho. Firmeza de cabeça semanal.',
+          orixas_guias: extra.orixas_guias || {
+            frente: 'Oxóssi',
+            junto: 'Oxum',
+            guiaChefe: 'Pai Tomé das Almas'
+          },
+          ...extra
+        };
+    this.save();
+  },
+
+  setUserFromProfile(profile) {
+    if (!profile) {
+      this.state.user = null;
+      this.save();
+      return;
+    }
+    this.state.user = {
+      uid: profile.id,
+      nome: profile.nome,
+      email: profile.email || '',
+      perfil: profile.role === 'admin' ? 'admin' : 'medium',
+      role: profile.role || 'consulente',
+      status: profile.status || 'ativo',
+      funcaoCasa: profile.funcao_casa || 'Médium em Desenvolvimento',
+      telefone: profile.telefone || '',
+      data_nascimento: profile.data_nascimento || '',
+      sexo: profile.sexo || '',
+      orixas_guias: profile.orixas_guias || {},
+      diario_espiritual: profile.diario_espiritual || '',
+      valor_mensalidade: Number(profile.valor_mensalidade ?? 100),
+      vencimento_dia: Number(profile.vencimento_dia ?? 10)
+    };
+    this.save();
+  },
+
+  logout() {
+    this.state.user = null;
+    this.save();
+  },
+
+  async loadSessionFromSupabase() {
+    if (!isSupabaseConfigured() || !supabase) return { status: 'demo' };
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data?.session?.user) {
+      if (this.state.user) {
+        this.logout();
+      }
+      return { status: 'unauthenticated' };
+    }
+
+    const { data: profile, error: profError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.session.user.id)
+      .single();
+
+    if (profError || !profile) {
+      await supabase.auth.signOut().catch(() => null);
+      this.logout();
+      return { status: 'missing_profile' };
+    }
+
+    if (profile.status === 'inativo') {
+      await supabase.auth.signOut().catch(() => null);
+      this.logout();
+      return {
+        status: 'inactive',
+        message: 'Seu acesso está temporariamente inativo. Procure a direção do TUPTA.'
+      };
+    }
+
+    this.setUserFromProfile(profile);
+    return { status: 'authenticated', profile };
+  },
+
+  async signOutSupabase() {
+    if (isSupabaseConfigured() && supabase) {
+      await supabase.auth.signOut().catch(() => null);
+    }
+    this.logout();
+  },
+
+  isActiveUser() {
+    const u = this.state.user;
+    return Boolean(u && u.status === 'ativo');
+  },
+
+  canReadApostila() {
+    const u = this.state.user;
+    return Boolean(u && u.status === 'ativo' && (u.role === 'medium' || u.role === 'admin'));
+  },
+
+  hasSignedTerm(tipoTermo) {
+    const uid = this.state.user?.uid;
+    if (!uid) return false;
+    return this.state.termosAssinados.some(
+      (t) => t.profile_id === uid && t.tipo_termo === tipoTermo && t.aceito
+    );
+  },
+
+  hasApostilaAccess(apostilaId, mediumId = this.state.user?.uid) {
+    if (!mediumId) return false;
+    if (mediumId === this.state.user?.uid && this.state.user?.perfil === 'admin') return true;
+    const med = this.state.mediums.find((m) => m.id === mediumId);
+    if (med?.role === 'admin') return true;
+    return (this.state.apostilasLiberacoes || []).some(
+      (l) => l.apostila_id === apostilaId && l.medium_id === mediumId
+    );
+  },
+
+  getAuthorizedApostilasPdf() {
+    const u = this.state.user;
+    if (!u || u.status !== 'ativo') return [];
+    const list = (this.state.apostilasPdf || [])
+      .filter((a) => a.ativo !== false)
+      .sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
+    if (u.perfil === 'admin') return list;
+    return list.filter((a) => this.hasApostilaAccess(a.id, u.uid));
+  },
+
+  registerFeePayment(
+    competencia,
+    valor,
+    forma = 'Pix',
+    observacao = '',
+    { comprovanteUrl = '', comprovanteNome = '', statusValidacao = 'validado' } = {}
+  ) {
+    const num = Number(valor);
+    if (!num || num <= 0) return false;
+
+    if (!this.state.mensalidades[competencia]) {
+      this.state.mensalidades[competencia] = {
+        competencia,
+        vencimentoDia: this.state.user?.vencimento_dia || 10,
+        valorTotal: this.state.user?.valor_mensalidade || 100,
+        valorPago: 0,
+        status: 'pendente',
+        observacoes: 'Mensalidade aberta para esta competência.',
+        pagamentos: []
+      };
+    }
+
+    const fee = this.state.mensalidades[competencia];
+    const restanteAtual = Math.max(0, fee.valorTotal - fee.valorPago);
+    const aplicado = Math.min(num, restanteAtual);
+    if (aplicado <= 0) return false;
+
+    const hoje = new Date().toISOString().slice(0, 10);
+    const isAdmin = this.state.user?.perfil === 'admin';
+    const validacaoFinal = isAdmin ? 'validado' : statusValidacao;
+
+    if (validacaoFinal === 'validado') {
+      fee.valorPago += aplicado;
+    }
+
+    const novoRestante = Math.max(0, fee.valorTotal - fee.valorPago);
+    fee.status = novoRestante === 0 ? 'pago' : fee.valorPago > 0 ? 'parcial' : 'pendente';
+
+    fee.pagamentos.unshift({
+      id: `pag-${Date.now()}`,
+      data: hoje,
+      valor: aplicado,
+      descricao:
+        validacaoFinal === 'pendente'
+          ? 'Comprovante enviado (aguardando validação)'
+          : novoRestante === 0
+          ? 'Quitação'
+          : 'Pagamento parcial',
+      forma,
+      comprovante_url: comprovanteUrl,
+      comprovante_nome: comprovanteNome,
+      status_validacao: validacaoFinal
+    });
+
+    if (observacao.trim()) {
+      fee.observacoes = observacao.trim();
+    } else if (validacaoFinal === 'pendente') {
+      fee.observacoes = 'Comprovante Pix anexado e enviado para conferência da Direção.';
+    } else if (novoRestante === 0) {
+      fee.observacoes = 'Mensalidade quitada integralmente. Axé!';
+    } else {
+      fee.observacoes = `Pagamento parcial de R$ ${aplicado.toFixed(2).replace('.', ',')} registrado. Restam R$ ${novoRestante.toFixed(2).replace('.', ',')} para quitação!`;
+    }
+
+    if (validacaoFinal === 'validado') {
+      this.state.adminStats.totalRecebidoMes += aplicado;
+      if (novoRestante === 0 && this.state.adminStats.mensalidadesPendentes > 0) {
+        this.state.adminStats.mensalidadesPagas += 1;
+        this.state.adminStats.mensalidadesPendentes -= 1;
+      }
+    }
+
+    this.save();
+    return true;
+  }
+};

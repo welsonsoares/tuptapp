@@ -720,3 +720,94 @@ SELECT * FROM (
      'Oxalá rege a paz, a fé e o equilíbrio de toda a casa. O uso do traje branco simboliza a entrega humilde ao trabalho de caridade e a neutralidade vibratória do médium durante a incorporação.', 1)
 ) AS seed(categoria, titulo, conteudo, ordem)
 WHERE NOT EXISTS (SELECT 1 FROM public.apostila_conteudos LIMIT 1);
+
+-- ============================================================================
+-- 6. MÓDULO DE APOSTILAS EM PDF E LIBERAÇÃO INDIVIDUAL POR MÉDIUM
+-- ============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('apostilas-pdf', 'apostilas-pdf', false)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "apostilas_pdf_admin_all" ON storage.objects;
+CREATE POLICY "apostilas_pdf_admin_all"
+  ON storage.objects FOR ALL
+  TO authenticated
+  USING (bucket_id = 'apostilas-pdf' AND public.is_admin())
+  WITH CHECK (bucket_id = 'apostilas-pdf' AND public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_pdf_medium_read" ON storage.objects;
+CREATE POLICY "apostilas_pdf_medium_read"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (bucket_id = 'apostilas-pdf' AND public.is_active_member());
+
+CREATE TABLE IF NOT EXISTS public.apostilas_pdf (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text UNIQUE NOT NULL,
+  titulo text NOT NULL,
+  subtitulo text DEFAULT '',
+  arquivo_path text NOT NULL,
+  total_paginas integer DEFAULT 0,
+  ordem integer NOT NULL DEFAULT 1,
+  ativo boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.apostilas_liberacoes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  apostila_id uuid NOT NULL REFERENCES public.apostilas_pdf(id) ON DELETE CASCADE,
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  liberado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  liberado_em timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (apostila_id, medium_id)
+);
+
+ALTER TABLE public.apostilas_pdf ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.apostilas_liberacoes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "apostilas_pdf_select_authorized" ON public.apostilas_pdf;
+CREATE POLICY "apostilas_pdf_select_authorized"
+  ON public.apostilas_pdf FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (
+      public.is_active_member()
+      AND EXISTS (
+        SELECT 1 FROM public.apostilas_liberacoes al
+        WHERE al.apostila_id = apostilas_pdf.id
+          AND al.medium_id = auth.uid()
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "apostilas_pdf_admin_write" ON public.apostilas_pdf;
+CREATE POLICY "apostilas_pdf_admin_write"
+  ON public.apostilas_pdf FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_lib_admin_all" ON public.apostilas_liberacoes;
+CREATE POLICY "apostilas_lib_admin_all"
+  ON public.apostilas_liberacoes FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_lib_medium_select" ON public.apostilas_liberacoes;
+CREATE POLICY "apostilas_lib_medium_select"
+  ON public.apostilas_liberacoes FOR SELECT
+  TO authenticated
+  USING (medium_id = auth.uid() AND public.is_active_member());
+
+ALTER TABLE public.termos_assinados
+  DROP CONSTRAINT IF EXISTS termos_assinados_tipo_termo_check;
+
+INSERT INTO public.apostilas_pdf (slug, titulo, subtitulo, arquivo_path, total_paginas, ordem)
+VALUES
+  ('iniciantes', 'Apostila de Estudo para Médiuns Iniciantes', 'Fundamentos da Umbanda, raízes Bantu e Gêge, Orixás, Sete Linhas, velas, guias e conduta.', 'apostila-iniciantes.pdf', 54, 1),
+  ('desenvolvimento', 'Apostila para Médiuns em Desenvolvimento', 'Abertura de trabalhos, cruzamento da banda, pontos cantados, banhos de descarrego e preceitos.', 'apostila-desenvolvimento.pdf', 61, 2),
+  ('limpeza', 'Passo a Passo de Limpeza da T.U.P.T.A.', 'Escala de quartas e sábados e procedimentos ritualísticos de limpeza por setor do terreiro.', 'apostila-limpeza.pdf', 11, 3)
+ON CONFLICT (slug) DO NOTHING;

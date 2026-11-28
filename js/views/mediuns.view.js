@@ -306,6 +306,7 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
       <div class="list-stack">
         <div class="filter-tabs">
           <button type="button" class="filter-tab ${activeTab === 'dados' ? 'is-active' : ''}" data-ficha-tab="dados">Dados &amp; Orixás</button>
+          <button type="button" class="filter-tab ${activeTab === 'apostilas' ? 'is-active' : ''}" data-ficha-tab="apostilas">Apostilas PDF</button>
           <button type="button" class="filter-tab ${activeTab === 'obrigacoes' ? 'is-active' : ''}" data-ficha-tab="obrigacoes">Obrigações (${obrigacoes.length})</button>
           <button type="button" class="filter-tab ${activeTab === 'termos' ? 'is-active' : ''}" data-ficha-tab="termos">Termos (${termos.length})</button>
         </div>
@@ -344,6 +345,38 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
             </div>
             <button type="submit" class="btn-primary btn-primary--centered">Salvar Alterações</button>
           </form>
+        </div>
+
+        <div data-ficha-panel="apostilas" style="${activeTab === 'apostilas' ? '' : 'display:none'}">
+          <div class="list-stack">
+            <p style="margin:0;font-size:0.82rem;color:var(--text-secondary)">
+              Marque quais apostilas oficiais da T.U.P.T.A. este médium está autorizado a ler e baixar:
+            </p>
+            ${(store.state.apostilasPdf || [])
+              .sort((a, b) => (a.ordem || 0) - (b.ordem || 0))
+              .map((ap) => {
+                const isLib = store.hasApostilaAccess(ap.id, m.id);
+                const signed = termos.find((t) => t.tipo_termo === `apostila_pdf_${ap.slug}` && t.aceito);
+                return `
+                  <div class="card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div style="flex:1;min-width:190px">
+                      <strong style="font-size:0.88rem">${escapeHtml(ap.titulo)}</strong>
+                      <div style="font-size:0.76rem;color:var(--text-secondary);margin-top:2px">
+                        ${signed ? `Termo assinado em ${formatDateBR(signed.assinado_em)}` : 'Termo de download ainda não assinado'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      class="btn-chip ${isLib ? 'btn-chip--danger' : 'btn-chip--primary'}"
+                      data-ficha-toggle-ap="${escapeHtml(ap.id)}:${isLib ? '0' : '1'}"
+                    >
+                      <span>${isLib ? 'Revogar' : 'Liberar'}</span>
+                    </button>
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
         </div>
 
         <div data-ficha-panel="obrigacoes" style="${activeTab === 'obrigacoes' ? '' : 'display:none'}">
@@ -427,6 +460,22 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
           root.querySelectorAll('[data-ficha-panel]').forEach((panel) => {
             panel.style.display = panel.dataset.fichaPanel === target ? '' : 'none';
           });
+        });
+      });
+
+      root.querySelectorAll('[data-ficha-toggle-ap]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const [apostilaId, flag] = btn.dataset.fichaToggleAp.split(':');
+          const liberar = flag === '1';
+          btn.disabled = true;
+          const res = await supabaseService.toggleApostilaLiberacao(m.id, apostilaId, liberar);
+          btn.disabled = false;
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+          showToast(liberar ? 'Apostila liberada!' : 'Acesso revogado.');
+          openMediumFichaModal(m.id, 'apostilas');
         });
       });
 
