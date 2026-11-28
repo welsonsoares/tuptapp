@@ -629,6 +629,75 @@ export const supabaseService = {
     return { ok: true };
   },
 
+
+  async createCalendarEvent({ data, titulo, horario, tipo, descricao, visibilidade }) {
+    const record = {
+      id: `ev-${Date.now()}`,
+      data,
+      titulo: titulo.trim(),
+      horario: (horario || '').trim(),
+      tipo: tipo || 'gira',
+      descricao: (descricao || '').trim(),
+      visibilidade: visibilidade || 'publico'
+    };
+
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: inserted, error } = await client
+        .from('eventos_calendario')
+        .insert({
+          data: record.data,
+          titulo: record.titulo,
+          horario: record.horario,
+          tipo: record.tipo,
+          descricao: record.descricao,
+          visibilidade: record.visibilidade
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, error: error.message };
+      if (inserted) record.id = inserted.id;
+    }
+
+    store.state.eventos.push(record);
+    store.state.eventos.sort((a, b) => a.data.localeCompare(b.data));
+    store.save();
+    return { ok: true, record };
+  },
+
+  async createComunicado({ titulo, resumo, imagem, visibilidade }) {
+    const hoje = new Date().toISOString().slice(0, 10);
+    const record = {
+      id: `com-${Date.now()}`,
+      titulo: titulo.trim(),
+      resumo: resumo.trim(),
+      data: hoje,
+      imagem: (imagem || '').trim() || './assets/gira-cafe.svg',
+      visibilidade: visibilidade || 'mediuns'
+    };
+
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: inserted, error } = await client
+        .from('comunicados')
+        .insert({
+          titulo: record.titulo,
+          resumo: record.resumo,
+          data_publicacao: record.data,
+          imagem_url: record.imagem,
+          visibilidade: record.visibilidade
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, error: error.message };
+      if (inserted) record.id = inserted.id;
+    }
+
+    store.state.comunicados.unshift(record);
+    store.save();
+    return { ok: true, record };
+  },
+
   async saveSpiritualDiary(diarioText) {
     const user = store.state.user;
     if (!user) return { ok: false, error: 'Usuário não autenticado.' };

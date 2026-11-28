@@ -18,16 +18,20 @@ let direcaoFilter = 'todos';
 
 export function renderComunicadosView() {
   const isActive = store.isActiveUser();
+  const isAdmin = store.state.user?.perfil === 'admin';
   const visibleComunicados = store.state.comunicados.filter(
     (c) => (c.visibilidade || 'mediuns') === 'publico' || isActive
   );
 
   return `
     <div class="page-pad">
-      <h1 class="screen-heading">
-        <span style="color:var(--brand-brown);display:inline-flex">${icons.megaphone}</span>
-        <span>Comunicados</span>
-      </h1>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <h1 class="screen-heading" style="margin:0">
+          <span style="color:var(--brand-brown);display:inline-flex">${icons.megaphone}</span>
+          <span>Comunicados</span>
+        </h1>
+        ${isAdmin ? `<button type="button" class="btn-primary" id="btn-new-comunicado" style="width:auto;min-height:38px;padding:8px 14px;font-size:0.82rem">${icons.plus} Novo Comunicado</button>` : ''}
+      </div>
       ${
         !isActive
           ? `<div class="card-soft" style="font-size:0.84rem;color:var(--danger)">Cadastro inativo: comunicados internos da corrente estão ocultos.</div>`
@@ -44,7 +48,10 @@ export function renderComunicadosView() {
             <div class="notice-content">
               <h3>${escapeHtml(c.titulo)}</h3>
               <p>${escapeHtml(c.resumo)}</p>
-              <p style="margin-top:4px;font-size:0.74rem;color:var(--text-muted)">Publicado em ${formatDateBR(c.data)}</p>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap">
+                <span style="font-size:0.74rem;color:var(--text-muted)">Publicado em ${formatDateBR(c.data)} · ${(c.visibilidade || 'mediuns') === 'publico' ? 'Público' : 'Interno'}</span>
+                <button type="button" class="btn-link" data-share-wa="${escapeHtml(c.id)}" style="font-size:0.78rem">Compartilhar no WhatsApp</button>
+              </div>
             </div>
           </div>
         `
@@ -392,6 +399,61 @@ export function renderMenuView() {
 }
 
 export function bindSecondaryEvents(container) {
+
+  container.querySelectorAll('[data-share-wa]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const com = store.state.comunicados.find((item) => item.id === btn.dataset.shareWa);
+      if (!com) return;
+      const text = `*TUPTA — ${com.titulo}*\n${com.resumo}\n_(Tenda de Umbanda Pai Tomé das Almas)_`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+  });
+
+  container.querySelector('#btn-new-comunicado')?.addEventListener('click', () => {
+    openModal({
+      title: 'Publicar Comunicado',
+      bodyHtml: `
+        <form id="new-comunicado-form" class="login-form">
+          <div class="input-group">
+            <label class="input-label">Título *</label>
+            <div class="input-box"><input id="com-titulo" type="text" placeholder="Ex.: Gira de Preto Velho" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Visibilidade *</label>
+            <div class="input-box">
+              <select id="com-visibilidade">
+                <option value="mediuns">Interno (Apenas Médiuns Ativos)</option>
+                <option value="publico">Público (Consulentes e Médiuns)</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Mensagem / Resumo *</label>
+            <div class="input-box input-box--textarea"><textarea id="com-resumo" required placeholder="Texto do comunicado..."></textarea></div>
+          </div>
+          <button type="submit" class="btn-primary btn-primary--centered">Publicar Comunicado</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#new-comunicado-form')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.createComunicado({
+            titulo: root.querySelector('#com-titulo').value,
+            visibilidade: root.querySelector('#com-visibilidade').value,
+            resumo: root.querySelector('#com-resumo').value
+          });
+          close();
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+          router.render();
+          showToast('Comunicado publicado!');
+        });
+      }
+    });
+  });
+
   container.querySelectorAll('[data-go]').forEach((btn) => {
     btn.addEventListener('click', () => router.navigate(btn.dataset.go));
   });

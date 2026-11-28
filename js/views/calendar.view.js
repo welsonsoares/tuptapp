@@ -1,7 +1,8 @@
 import { icons } from '../utils/icons.js';
 import { formatCompetencia, formatDateBR, formatDayMonthPill, shiftCompetencia } from '../utils/format.js';
 import { store } from '../store.js';
-import { openModal } from '../components/shell.js';
+import { supabaseService } from '../services/supabase.service.js';
+import { openModal, showToast } from '../components/shell.js';
 import { router } from '../router.js';
 
 export function renderCalendarView() {
@@ -11,6 +12,7 @@ export function renderCalendarView() {
   const daysInMonth = new Date(year, month, 0).getDate();
 
   const isActive = store.isActiveUser();
+  const isAdmin = store.state.user?.perfil === 'admin';
   const visibleEvents = store.state.eventos.filter(
     (ev) => (ev.visibilidade || 'publico') === 'publico' || isActive
   );
@@ -67,6 +69,7 @@ export function renderCalendarView() {
         <div style="display:flex;flex-direction:column;gap:12px">
           <h2 class="section-title">
             <span class="section-title-left">${icons.clock} Próximos Eventos</span>
+            ${isAdmin ? `<button type="button" class="btn-secondary" id="btn-new-event" style="min-height:34px;padding:6px 12px;font-size:0.78rem">${icons.plus} Novo Evento</button>` : ''}
           </h2>
 
           <div class="event-list">
@@ -101,6 +104,73 @@ export function renderCalendarView() {
 }
 
 export function bindCalendarEvents(container) {
+
+  container.querySelector('#btn-new-event')?.addEventListener('click', () => {
+    openModal({
+      title: 'Novo Evento no Calendário',
+      bodyHtml: `
+        <form id="new-event-form" class="login-form">
+          <div class="input-group">
+            <label class="input-label">Título do Evento *</label>
+            <div class="input-box"><input id="ev-titulo" type="text" placeholder="Ex.: Gira de Caboclos" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Data *</label>
+            <div class="input-box"><input id="ev-data" type="date" value="${store.state.selectedCalendarMonth}-15" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Horário</label>
+            <div class="input-box"><input id="ev-horario" type="text" placeholder="Ex.: A partir das 19h" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Tipo</label>
+            <div class="input-box">
+              <select id="ev-tipo">
+                <option value="gira">Gira</option>
+                <option value="reuniao">Reunião</option>
+                <option value="evento">Evento / Festa</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Visibilidade</label>
+            <div class="input-box">
+              <select id="ev-visibilidade">
+                <option value="publico">Público (Consulentes e Médiuns)</option>
+                <option value="mediuns">Interno (Apenas Médiuns Ativos)</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Descrição</label>
+            <div class="input-box input-box--textarea"><textarea id="ev-descricao" placeholder="Orientações e detalhes..."></textarea></div>
+          </div>
+          <button type="submit" class="btn-primary btn-primary--centered">Salvar Evento</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#new-event-form')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.createCalendarEvent({
+            titulo: root.querySelector('#ev-titulo').value,
+            data: root.querySelector('#ev-data').value,
+            horario: root.querySelector('#ev-horario').value,
+            tipo: root.querySelector('#ev-tipo').value,
+            visibilidade: root.querySelector('#ev-visibilidade').value,
+            descricao: root.querySelector('#ev-descricao').value
+          });
+          close();
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+          router.render();
+          showToast('Evento publicado no calendário!');
+        });
+      }
+    });
+  });
+
   container.querySelector('#cal-prev-month')?.addEventListener('click', () => {
     store.state.selectedCalendarMonth = shiftCompetencia(store.state.selectedCalendarMonth, -1);
     store.save();
