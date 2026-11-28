@@ -1,0 +1,447 @@
+/* ==================== MÓDULOS EXPANDIDOS TUPTAPP ==================== */
+
+/* Pills / Tabs de Navegação Interna */
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-tab {
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.filter-tab:hover {
+  background: var(--bg-card-soft);
+  color: var(--text-primary);
+}
+
+.filter-tab.is-active {
+  background: var(--brand-brown);
+  border-color: var(--brand-brown);
+  color: #FFFFFF;
+}
+
+.badge--inativo {
+  background: #EFE9DF;
+  color: #6B5D4D;
+}
+
+.badge--pre {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+}
+
+.badge--info {
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+}
+
+/* Botões compactos auxiliares */
+.btn-chip {
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border-strong);
+  color: var(--brand-brown);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.14s ease;
+}
+
+.btn-chip:hover {
+  background: #EADCCB;
+}
+
+.btn-chip--primary {
+  background: var(--brand-brown);
+  border-color: var(--brand-brown);
+  color: #FFFFFF;
+}
+
+.btn-chip--primary:hover {
+  background: var(--brand-brown-dark);
+}
+
+.btn-chip--danger {
+  background: var(--danger-bg);
+  border-color: #E7B3AF;
+  color: var(--danger);
+}
+
+.btn-chip--success {
+  background: var(--success-bg);
+  border-color: #A7DFC1;
+  color: var(--success);
+}
+
+/* Área Pública / Consulentes */
+.public-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-app);
+}
+
+.public-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(251, 247, 240, 0.95);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border-soft);
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.public-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.public-brand img {
+  width: 34px;
+  height: 34px;
+}
+
+.public-brand-title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+
+.public-brand-sub {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+.public-main {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.public-hero {
+  background-image: linear-gradient(120deg, rgba(43, 23, 10, 0.88) 0%, rgba(107, 63, 29, 0.72) 60%, rgba(30, 77, 140, 0.55) 100%),
+    url('../assets/banner-conga.svg');
+  background-size: cover;
+  background-position: center;
+  color: #FFFDF8;
+  padding: 28px 20px;
+}
+
+@media (min-width: 768px) {
+  .public-hero {
+    margin: 20px 24px 0;
+    border-radius: 20px;
+    padding: 36px 32px;
+  }
+}
+
+.public-hero h1 {
+  margin: 0 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  color: #FFE49E;
+}
+
+.public-hero p {
+  margin: 0;
+  max-width: 660px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  opacity: 0.95;
+}
+
+.pix-box {
+  background: var(--bg-note);
+  border: 1px solid #E8CFA0;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pix-key-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--brand-brown-dark);
+  word-break: break-all;
+}
+
+.rule-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+/* Textarea estilizado dentro do input-box */
+.input-box--textarea {
+  padding: 10px 14px;
+  align-items: flex-start;
+}
+
+.input-box--textarea textarea {
+  resize: vertical;
+  min-height: 92px;
+  line-height: 1.45;
+}
+
+/* Upload de Comprovante Pix */
+.file-upload-box {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-soft);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.file-upload-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--brand-brown);
+  padding: 6px 0;
+}
+
+.file-upload-meta {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  text-align: center;
+  word-break: break-word;
+}
+
+/* Canvas de Assinatura Digital */
+.signature-pad-wrap {
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+  position: relative;
+  overflow: hidden;
+}
+
+.signature-canvas {
+  display: block;
+  width: 100%;
+  height: 170px;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature-hint {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.checkbox-row input[type='checkbox'] {
+  -webkit-appearance: checkbox;
+  appearance: checkbox;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--brand-brown);
+  flex-shrink: 0;
+}
+
+/* Apostila Digital Protegida */
+.apostila-protected-shell {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  padding: 18px;
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.apostila-protected-shell.is-blurred .apostila-protected-content {
+  filter: blur(12px);
+  opacity: 0.35;
+}
+
+.apostila-blur-overlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgba(251, 247, 240, 0.84);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.apostila-protected-shell.is-blurred .apostila-blur-overlay {
+  display: flex;
+}
+
+.apostila-watermark-layer {
+  position: absolute;
+  inset: -40%;
+  z-index: 3;
+  pointer-events: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 42px 24px;
+  transform: rotate(-24deg);
+  opacity: 0.085;
+  overflow: hidden;
+}
+
+.apostila-watermark-item {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--brand-brown-dark);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.apostila-protected-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.apostila-article {
+  background: var(--bg-app);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.apostila-article h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--brand-brown-dark);
+}
+
+.apostila-article p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  color: var(--text-primary);
+  white-space: pre-line;
+}
+
+.apostila-print-notice {
+  display: none;
+}
+
+@media print {
+  .apostila-protected-shell .apostila-protected-content,
+  .apostila-watermark-layer,
+  .app-header,
+  .app-sidebar,
+  .bottom-nav,
+  .demo-ribbon {
+    display: none !important;
+  }
+
+  .apostila-print-notice {
+    display: block !important;
+    padding: 32px;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-align: center;
+    color: #000000;
+  }
+}
+
+/* Canal Direção / Mensagens Privadas */
+.message-thread-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.message-reply-box {
+  background: var(--brand-blue-soft);
+  border-left: 3px solid var(--brand-blue);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+.login-public-cta {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.empty-state-box {
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+  text-align: center;
+}

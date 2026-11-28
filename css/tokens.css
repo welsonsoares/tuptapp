@@ -1,0 +1,49 @@
+:root {
+  /* Paleta Principal — TUPTA */
+  --bg-desk: #EFE5D5;
+  --bg-app: #FBF7F0;
+  --bg-surface: #FFFDF9;
+  --bg-card-soft: #F6EFE3;
+  --bg-note: #FCF4DF;
+
+  /* Marca */
+  --brand-brown: #6B3F1D;
+  --brand-brown-dark: #522E13;
+  --brand-brown-soft: #EFE3D3;
+  --brand-gold: #D4A338;
+  --brand-gold-bright: #E8BA46;
+  --brand-blue: #1E4D8C;
+  --brand-blue-soft: #E5EEF9;
+
+  /* Semântica */
+  --text-primary: #2B1E14;
+  --text-secondary: #6E5A49;
+  --text-muted: #968372;
+
+  --success: #1B8754;
+  --success-bg: #DCF5E7;
+  --warning: #946200;
+  --warning-bg: #FCE7A6;
+  --danger: #B8332A;
+  --danger-bg: #FADBD8;
+  --info-bar: #1D6FB8;
+
+  /* Bordas e Sombras */
+  --border-soft: #E8DCC7;
+  --border-strong: #D7C6AA;
+  --shadow-card: 0 4px 14px rgba(74, 45, 22, 0.06);
+  --shadow-float: 0 10px 30px rgba(59, 34, 15, 0.14);
+
+  /* Tipografia */
+  --font-display: 'Cinzel', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Raios e Espaçamentos */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-pill: 999px;
+
+  --header-height: 62px;
+  --bottom-nav-height: 68px;
+}

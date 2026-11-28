@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="woodBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E7D4BA" />
+      <stop offset="100%" stop-color="#B99268" />
+    </linearGradient>
+  </defs>
+  <rect width="160" height="160" rx="16" fill="url(#woodBg)" />
+  <!-- Pires -->
+  <ellipse cx="80" cy="118" rx="46" ry="12" fill="#FBF7F0" stroke="#D4C3AA" stroke-width="2" />
+  <!-- Caneca esmaltada -->
+  <rect x="50" y="64" width="58" height="52" rx="10" fill="#FDFBF7" stroke="#6B3F1D" stroke-width="3" />
+  <path d="M108 74 C126 74 126 102 108 102" fill="none" stroke="#6B3F1D" stroke-width="5" stroke-linecap="round" />
+  <ellipse cx="79" cy="67" rx="25" ry="7" fill="#3B200E" />
+  <!-- Vapor -->
+  <path d="M68 50 Q63 40 70 30" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+  <path d="M84 48 Q79 36 86 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+</svg>
