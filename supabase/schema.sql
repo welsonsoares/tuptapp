@@ -811,3 +811,120 @@ VALUES
   ('desenvolvimento', 'Apostila para Médiuns em Desenvolvimento', 'Abertura de trabalhos, cruzamento da banda, pontos cantados, banhos de descarrego e preceitos.', 'apostila-desenvolvimento.pdf', 61, 2),
   ('limpeza', 'Passo a Passo de Limpeza da T.U.P.T.A.', 'Escala de quartas e sábados e procedimentos ritualísticos de limpeza por setor do terreiro.', 'apostila-limpeza.pdf', 11, 3)
 ON CONFLICT (slug) DO NOTHING;
+
+-- ============================================================================
+-- 7. SPRINT 2 — AUDITORIA DE APOSTILAS, DIÁRIO PRIVADO, CAIXA, ESCALAS E PUSH
+-- ============================================================================
+
+-- 7.1 Logs de auditoria de leitura e download das apostilas
+CREATE TABLE IF NOT EXISTS public.apostilas_logs_acesso (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  apostila_id uuid NOT NULL REFERENCES public.apostilas_pdf(id) ON DELETE CASCADE,
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  acao text NOT NULL CHECK (acao IN ('leitura_online', 'download_pdf')),
+  user_agent text DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.apostilas_logs_acesso ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "apostilas_logs_insert_own" ON public.apostilas_logs_acesso;
+CREATE POLICY "apostilas_logs_insert_own"
+  ON public.apostilas_logs_acesso FOR INSERT
+  TO authenticated
+  WITH CHECK (medium_id = auth.uid() AND public.is_active_member());
+
+DROP POLICY IF EXISTS "apostilas_logs_admin_select" ON public.apostilas_logs_acesso;
+CREATE POLICY "apostilas_logs_admin_select"
+  ON public.apostilas_logs_acesso FOR SELECT
+  TO authenticated
+  USING (public.is_admin());
+
+-- 7.2 Diário Espiritual Privado Estruturado (acesso estrito ao próprio médium)
+CREATE TABLE IF NOT EXISTS public.diario_espiritual_entries (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  data_gira date NOT NULL DEFAULT CURRENT_DATE,
+  linha text NOT NULL,
+  entidade text DEFAULT '',
+  orientacoes text NOT NULL,
+  firmezas text DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.diario_espiritual_entries ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "diario_entries_own_all" ON public.diario_espiritual_entries;
+CREATE POLICY "diario_entries_own_all"
+  ON public.diario_espiritual_entries FOR ALL
+  TO authenticated
+  USING (medium_id = auth.uid() AND public.is_active_member())
+  WITH CHECK (medium_id = auth.uid() AND public.is_active_member());
+
+-- 7.3 Fluxo de Caixa & Fundo Pró-Terreno
+CREATE TABLE IF NOT EXISTS public.fluxo_caixa (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tipo text NOT NULL CHECK (tipo IN ('entrada', 'saida')),
+  categoria text NOT NULL,
+  descricao text NOT NULL,
+  valor numeric(10,2) NOT NULL CHECK (valor > 0),
+  data date NOT NULL DEFAULT CURRENT_DATE,
+  fundo_terreno boolean NOT NULL DEFAULT false,
+  registrado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.fluxo_caixa ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "fluxo_caixa_admin_all" ON public.fluxo_caixa;
+CREATE POLICY "fluxo_caixa_admin_all"
+  ON public.fluxo_caixa FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- 7.4 Escala de Limpeza e Voluntários
+CREATE TABLE IF NOT EXISTS public.escalas_limpeza (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  data date NOT NULL,
+  turno text NOT NULL,
+  setor text NOT NULL,
+  voluntarios text[] NOT NULL DEFAULT '{}',
+  observacoes text DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.escalas_limpeza ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "escalas_limpeza_select_active" ON public.escalas_limpeza;
+CREATE POLICY "escalas_limpeza_select_active"
+  ON public.escalas_limpeza FOR SELECT
+  TO authenticated
+  USING (public.is_active_member());
+
+DROP POLICY IF EXISTS "escalas_limpeza_admin_write" ON public.escalas_limpeza;
+CREATE POLICY "escalas_limpeza_admin_write"
+  ON public.escalas_limpeza FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- 7.5 Inscrições Web Push (TUPTA-02)
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  endpoint text UNIQUE NOT NULL,
+  p256dh text DEFAULT '',
+  auth_key text DEFAULT '',
+  user_agent text DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "push_sub_own_all" ON public.push_subscriptions;
+CREATE POLICY "push_sub_own_all"
+  ON public.push_subscriptions FOR ALL
+  TO authenticated
+  USING (profile_id = auth.uid())
+  WITH CHECK (profile_id = auth.uid());

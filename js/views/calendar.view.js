@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { formatCompetencia, formatDateBR, formatDayMonthPill, shiftCompetencia } from '../utils/format.js';
+import { escapeHtml, formatCompetencia, formatDateBR, formatDayMonthPill, shiftCompetencia } from '../utils/format.js';
 import { store } from '../store.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
@@ -99,11 +99,109 @@ export function renderCalendarView() {
           </div>
         </div>
       </div>
+
+      ${
+        isActive
+          ? `
+        <div class="card" style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <h2 class="section-title" style="margin:0">
+              <span class="section-title-left">${icons.sparkles} Escala de Limpeza &amp; Voluntários (Quartas e Sábados · 13h)</span>
+            </h2>
+            ${isAdmin ? `<button type="button" class="btn-chip btn-chip--primary" id="btn-new-escala">${icons.plus} Nova Escala</button>` : ''}
+          </div>
+
+          <div class="responsive-cards-grid">
+            ${
+              (store.state.escalasLimpeza || []).length > 0
+                ? (store.state.escalasLimpeza || [])
+                    .map(
+                      (esc) => `
+                  <div class="card-soft" style="display:flex;flex-direction:column;gap:6px">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <strong>${formatDateBR(esc.data)} · ${escapeHtml(esc.turno)}</strong>
+                      <button type="button" class="btn-link" data-share-escala="${escapeHtml(esc.id)}" style="font-size:0.76rem">WhatsApp</button>
+                    </div>
+                    <div style="font-size:0.82rem;color:var(--brand-brown-dark)"><strong>Setor:</strong> ${escapeHtml(esc.setor)}</div>
+                    <div style="font-size:0.82rem;color:var(--text-primary)"><strong>Escalados:</strong> ${escapeHtml((esc.voluntarios || []).join(', '))}</div>
+                    ${esc.observacoes ? `<div style="font-size:0.76rem;color:var(--text-secondary)">${escapeHtml(esc.observacoes)}</div>` : ''}
+                  </div>
+                `
+                    )
+                    .join('')
+                : `<div class="empty-state-box">Nenhuma escala de limpeza publicada ainda.</div>`
+            }
+          </div>
+        </div>
+      `
+          : ''
+      }
     </div>
   `;
 }
 
 export function bindCalendarEvents(container) {
+
+  container.querySelectorAll('[data-share-escala]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const esc = (store.state.escalasLimpeza || []).find((item) => item.id === btn.dataset.shareEscala);
+      if (!esc) return;
+      const text = `*Escala de Limpeza T.U.P.T.A.*\nData: ${formatDateBR(esc.data)} (${esc.turno})\nSetor: ${esc.setor}\nVoluntários: ${(esc.voluntarios || []).join(', ')}\n_${esc.observacoes || 'Seguir o Passo a Passo de Limpeza da casa.'}_`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    });
+  });
+
+  container.querySelector('#btn-new-escala')?.addEventListener('click', () => {
+    openModal({
+      title: 'Publicar Escala de Limpeza / Voluntários',
+      bodyHtml: `
+        <form id="new-escala-form" class="login-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="input-group">
+              <label class="input-label">Data *</label>
+              <div class="input-box"><input id="esc-data" type="date" required /></div>
+            </div>
+            <div class="input-group">
+              <label class="input-label">Turno *</label>
+              <div class="input-box"><input id="esc-turno" type="text" value="Sábado · 13h00" required /></div>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Setor da Casa *</label>
+            <div class="input-box"><input id="esc-setor" type="text" value="Congá, Tronqueira e Salão Principal" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Voluntários Escalados (separados por vírgula) *</label>
+            <div class="input-box"><input id="esc-voluntarios" type="text" placeholder="Ex.: Ana Clara, Carlos Eduardo" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Observações</label>
+            <div class="input-box"><input id="esc-obs" type="text" value="Seguir ordem da Apostila 3 (do Congá para a entrada)." /></div>
+          </div>
+          <button type="submit" class="btn-primary btn-primary--centered">Salvar Escala</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#new-escala-form')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.createEscalaLimpeza({
+            data: root.querySelector('#esc-data').value,
+            turno: root.querySelector('#esc-turno').value,
+            setor: root.querySelector('#esc-setor').value,
+            voluntarios: root.querySelector('#esc-voluntarios').value,
+            observacoes: root.querySelector('#esc-obs').value
+          });
+          close();
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+          router.render();
+          showToast('Escala de limpeza publicada!');
+        });
+      }
+    });
+  });
 
   container.querySelector('#btn-new-event')?.addEventListener('click', () => {
     openModal({

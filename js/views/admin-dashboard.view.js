@@ -64,12 +64,12 @@ export function renderAdminDashboardView() {
 
         <button type="button" class="quick-tile" data-go="direcao">
           <span class="quick-tile-icon">${icons.message}</span>
-          <span>Canal Direção</span>
+          <span>Canal Direção ${store.getUnreadDirectionRepliesCount() > 0 ? `(${store.getUnreadDirectionRepliesCount()})` : ''}</span>
         </button>
 
         <button type="button" class="quick-tile" data-go="apostila">
           <span class="quick-tile-icon">${icons.book}</span>
-          <span>Apostila Digital</span>
+          <span>Apostilas &amp; Caixa</span>
         </button>
       </div>
     </div>

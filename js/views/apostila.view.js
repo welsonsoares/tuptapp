@@ -206,6 +206,34 @@ function renderAdminLiberacoesSection() {
       `
       }
     </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;margin-top:14px">
+      <strong style="font-size:0.94rem;color:var(--brand-brown-dark)">Auditoria de Leitura &amp; Downloads (Últimos Registros)</strong>
+      ${
+        (store.state.apostilasLogs || []).length > 0
+          ? `<div class="list-stack">
+              ${(store.state.apostilasLogs || [])
+                .slice(0, 12)
+                .map((log) => {
+                  const med = (store.state.mediums || []).find((m) => m.id === log.medium_id);
+                  const ap = (store.state.apostilasPdf || []).find((a) => a.id === log.apostila_id);
+                  return `
+                    <div class="card-soft" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:0.8rem">
+                      <div>
+                        <strong>${escapeHtml(med?.nome || 'Médium')}</strong> · ${escapeHtml(ap?.titulo || 'Apostila')}
+                        <div style="font-size:0.74rem;color:var(--text-muted)">${formatDateBR(log.created_at)}</div>
+                      </div>
+                      <span class="badge ${log.acao === 'download_pdf' ? 'badge--pendente' : 'badge--info'}">
+                        ${log.acao === 'download_pdf' ? 'Download PDF' : 'Leitura Online'}
+                      </span>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>`
+          : `<div class="empty-state-box">Nenhum acesso registrado ainda.</div>`
+      }
+    </div>
   `;
 }
 
@@ -358,6 +386,7 @@ async function openProtectedPdfReader(ap) {
     showToast(res.error || 'Não foi possível abrir o PDF.');
     return;
   }
+  supabaseService.logApostilaAccess(ap.id, 'leitura_online');
 
   const watermarkText = `${user?.nome || 'Médium TUPTA'} · ${user?.email || user?.uid || ''}`;
   const watermarks = Array.from({ length: 12 }, () => `<span class="apostila-watermark-item">${escapeHtml(watermarkText)}</span>`).join('');
@@ -401,6 +430,7 @@ async function executePdfDownload(ap) {
     showToast(res.error || 'Não foi possível baixar o arquivo.');
     return;
   }
+  supabaseService.logApostilaAccess(ap.id, 'download_pdf');
 
   const link = document.createElement('a');
   link.href = res.url;

@@ -194,6 +194,22 @@ export const supabaseService = {
       store.state.apostilasLiberacoes = apLibRes.data;
     }
 
+    const [logsRes, diarioRes, caixaRes, escalaRes] = await Promise.all([
+      isAdmin
+        ? client.from('apostilas_logs_acesso').select('*').order('created_at', { ascending: false }).limit(80)
+        : Promise.resolve({ data: null }),
+      client.from('diario_espiritual_entries').select('*').eq('medium_id', user.uid).order('data_gira', { ascending: false }),
+      isAdmin
+        ? client.from('fluxo_caixa').select('*').order('data', { ascending: false })
+        : Promise.resolve({ data: null }),
+      client.from('escalas_limpeza').select('*').order('data', { ascending: true })
+    ]);
+
+    if (Array.isArray(logsRes?.data)) store.state.apostilasLogs = logsRes.data;
+    if (Array.isArray(diarioRes?.data)) store.state.diarioEntries = diarioRes.data;
+    if (Array.isArray(caixaRes?.data)) store.state.fluxoCaixa = caixaRes.data;
+    if (Array.isArray(escalaRes?.data)) store.state.escalasLimpeza = escalaRes.data;
+
     if (Array.isArray(msgRes?.data)) {
       store.state.mensagensDirecao = msgRes.data;
     }
@@ -812,6 +828,201 @@ export const supabaseService = {
     store.state.comunicados.unshift(record);
     store.save();
     return { ok: true, record };
+  },
+
+  async logApostilaAccess(apostilaId, acao = 'leitura_online') {
+    const user = store.state.user;
+    if (!user) return;
+    const entry = {
+      id: `log-${Date.now()}`,
+      apostila_id: apostilaId,
+      medium_id: user.uid,
+      acao,
+      user_agent: navigator.userAgent.slice(0, 120),
+      created_at: new Date().toISOString()
+    };
+    const client = getSupabaseClient();
+    if (client) {
+      const { data } = await client
+        .from('apostilas_logs_acesso')
+        .insert({
+          apostila_id: apostilaId,
+          medium_id: user.uid,
+          acao,
+          user_agent: entry.user_agent
+        })
+        .select()
+        .single();
+      if (data) entry.id = data.id;
+    }
+    store.state.apostilasLogs = [entry, ...(store.state.apostilasLogs || [])].slice(0, 100);
+    store.save();
+  },
+
+  async addDiarioEntry({ data_gira, linha, entidade, orientacoes, firmezas }) {
+    const user = store.state.user;
+    if (!user) return { ok: false, error: 'Usuário não autenticado.' };
+    const record = {
+      id: `dia-${Date.now()}`,
+      medium_id: user.uid,
+      data_gira,
+      linha: linha.trim(),
+      entidade: (entidade || '').trim(),
+      orientacoes: orientacoes.trim(),
+      firmezas: (firmezas || '').trim(),
+      created_at: new Date().toISOString()
+    };
+    const client = getSupabaseClient();
+    if (client) {
+      const { data, error } = await client
+        .from('diario_espiritual_entries')
+        .insert({
+          medium_id: user.uid,
+          data_gira: record.data_gira,
+          linha: record.linha,
+          entidade: record.entidade,
+          orientacoes: record.orientacoes,
+          firmezas: record.firmezas
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, error: error.message };
+      if (data) record.id = data.id;
+    }
+    store.state.diarioEntries = [record, ...(store.state.diarioEntries || [])];
+    store.save();
+    return { ok: true, record };
+  },
+
+  async deleteDiarioEntry(entryId) {
+    const user = store.state.user;
+    if (!user) return { ok: false, error: 'Usuário não autenticado.' };
+    const client = getSupabaseClient();
+    if (client) {
+      const { error } = await client
+        .from('diario_espiritual_entries')
+        .delete()
+        .eq('id', entryId)
+        .eq('medium_id', user.uid);
+      if (error) return { ok: false, error: error.message };
+    }
+    store.state.diarioEntries = (store.state.diarioEntries || []).filter((e) => e.id !== entryId);
+    store.save();
+    return { ok: true };
+  },
+
+  async addFluxoCaixaEntry({ tipo, categoria, descricao, valor, data, fundo_terreno }) {
+    const user = store.state.user;
+    if (!user || user.perfil !== 'admin') return { ok: false, error: 'Acesso exclusivo da Direção.' };
+    const record = {
+      id: `cx-${Date.now()}`,
+      tipo,
+      categoria: categoria.trim(),
+      descricao: descricao.trim(),
+      valor: Number(valor),
+      data,
+      fundo_terreno: Boolean(fundo_terreno)
+    };
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: inserted, error } = await client
+        .from('fluxo_caixa')
+        .insert({
+          tipo: record.tipo,
+          categoria: record.categoria,
+          descricao: record.descricao,
+          valor: record.valor,
+          data: record.data,
+          fundo_terreno: record.fundo_terreno,
+          registrado_por: user.uid
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, error: error.message };
+      if (inserted) record.id = inserted.id;
+    }
+    store.state.fluxoCaixa = [record, ...(store.state.fluxoCaixa || [])];
+    if (record.tipo === 'entrada') {
+      store.state.adminStats.totalRecebidoMes += record.valor;
+    }
+    store.save();
+    return { ok: true, record };
+  },
+
+  async createEscalaLimpeza({ data, turno, setor, voluntarios, observacoes }) {
+    const user = store.state.user;
+    if (!user || user.perfil !== 'admin') return { ok: false, error: 'Acesso exclusivo da Direção.' };
+    const record = {
+      id: `esc-${Date.now()}`,
+      data,
+      turno: turno.trim(),
+      setor: setor.trim(),
+      voluntarios: Array.isArray(voluntarios)
+        ? voluntarios
+        : String(voluntarios || '')
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean),
+      observacoes: (observacoes || '').trim()
+    };
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: inserted, error } = await client
+        .from('escalas_limpeza')
+        .insert({
+          data: record.data,
+          turno: record.turno,
+          setor: record.setor,
+          voluntarios: record.voluntarios,
+          observacoes: record.observacoes
+        })
+        .select()
+        .single();
+      if (error) return { ok: false, error: error.message };
+      if (inserted) record.id = inserted.id;
+    }
+    store.state.escalasLimpeza = [...(store.state.escalasLimpeza || []), record].sort((a, b) =>
+      a.data.localeCompare(b.data)
+    );
+    store.save();
+    return { ok: true, record };
+  },
+
+  async registerPushSubscription() {
+    if (!('Notification' in window)) {
+      return { ok: false, error: 'Este navegador não suporta notificações push.' };
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      return { ok: false, error: 'Permissão de notificação negada no navegador.' };
+    }
+    store.state.pushEnabled = true;
+    store.save();
+
+    const user = store.state.user;
+    const client = getSupabaseClient();
+    if (client && user && 'serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.getSubscription();
+        if (sub) {
+          const json = sub.toJSON();
+          await client.from('push_subscriptions').upsert(
+            {
+              profile_id: user.uid,
+              endpoint: json.endpoint,
+              p256dh: json.keys?.p256dh || '',
+              auth_key: json.keys?.auth || '',
+              user_agent: navigator.userAgent.slice(0, 120)
+            },
+            { onConflict: 'endpoint' }
+          );
+        }
+      } catch {
+        // Permissão local concedida mesmo sem VAPID key configurada
+      }
+    }
+    return { ok: true };
   },
 
   async saveSpiritualDiary(diarioText) {

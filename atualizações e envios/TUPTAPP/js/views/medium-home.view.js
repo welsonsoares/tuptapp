@@ -1,0 +1,101 @@
+import { icons } from '../utils/icons.js';
+import { escapeHtml, formatBRL } from '../utils/format.js';
+import { store } from '../store.js';
+import { router } from '../router.js';
+
+export function renderMediumHomeView() {
+  const { user, mensalidades, selectedCompetencia, comunicados } = store.state;
+  const fee = mensalidades[selectedCompetencia] || Object.values(mensalidades)[0] || {
+    valorTotal: 100,
+    valorPago: 0,
+    vencimentoDia: 10
+  };
+  const isActive = store.isActiveUser();
+  const visibleComunicados = comunicados.filter(
+    (c) => (c.visibilidade || 'mediuns') === 'publico' || isActive
+  );
+  const latestNotice = visibleComunicados[0];
+  const isPaid = fee.valorPago >= fee.valorTotal;
+
+  return `
+    <section class="hero-banner hero-banner--medium">
+      <h1>Olá, ${escapeHtml(user?.nome || 'Médium')}! 🙏</h1>
+      <p>${isActive ? 'Seja bem-vindo(a) ao TUPTA.' : 'Cadastro Inativo — acesso restrito apenas à área pública.'}</p>
+    </section>
+
+    <div class="page-pad">
+      ${
+        !isActive
+          ? `<div class="card-soft" style="border-left:4px solid var(--danger);font-size:0.86rem">
+              Seu cadastro está marcado como <strong>inativo</strong>. Apostila Digital, comunicados internos e rotas restritas estão bloqueados, preservando todo o seu histórico espiritual e financeiro.
+            </div>`
+          : ''
+      }
+
+      <div class="medium-home-grid">
+        <div class="card fee-highlight-card">
+          <p class="fee-highlight-label">Minha Mensalidade</p>
+          <p class="fee-highlight-amount">${formatBRL(fee.valorTotal)}</p>
+          <div class="fee-highlight-meta">
+            <span>Vencimento: dia ${fee.vencimentoDia}</span>
+            <span class="badge ${isPaid ? 'badge--pago' : 'badge--pendente'}">
+              ${isPaid ? icons.check : icons.clock}
+              ${isPaid ? 'Quitada' : 'Pendente'}
+            </span>
+          </div>
+          <button type="button" class="btn-primary" id="btn-view-fee-details">
+            <span>Ver Detalhes</span>
+            <span class="btn-arrow">${icons.arrowRight}</span>
+          </button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="quick-grid-3">
+            <button type="button" class="quick-tile" data-go="apostila">
+              <span class="quick-tile-icon">${icons.book}</span>
+              <span>Apostila</span>
+            </button>
+
+            <button type="button" class="quick-tile" data-go="calendar">
+              <span class="quick-tile-icon">${icons.calendar}</span>
+              <span>Calendário</span>
+            </button>
+
+            <button type="button" class="quick-tile" data-go="direcao">
+              <span class="quick-tile-icon">${icons.message}</span>
+              <span>Direção</span>
+            </button>
+          </div>
+
+          <h2 class="section-title">
+            <span class="section-title-left">${icons.megaphone} Últimos Comunicados</span>
+            <button type="button" data-go="comunicados" aria-label="Ver todos os comunicados">${icons.chevronRight}</button>
+          </h2>
+
+          ${
+            latestNotice
+              ? `
+            <button type="button" class="card notice-preview" data-go="comunicados" style="text-align:left;width:100%">
+              <img src="${escapeHtml(latestNotice.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(latestNotice.titulo)}" class="notice-thumb" />
+              <div class="notice-content">
+                <h3>${escapeHtml(latestNotice.titulo)}</h3>
+                <p>${escapeHtml(latestNotice.resumo)}</p>
+              </div>
+            </button>
+          `
+              : `<div class="empty-state-box">Nenhum comunicado disponível.</div>`
+          }
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function bindMediumHomeEvents(container) {
+  container.querySelector('#btn-view-fee-details')?.addEventListener('click', () => {
+    router.navigate('fee-details');
+  });
+  container.querySelectorAll('[data-go]').forEach((el) => {
+    el.addEventListener('click', () => router.navigate(el.dataset.go));
+  });
+}

@@ -44,6 +44,93 @@ const initialSeed = {
     { id: 'lib-demo-2', apostila_id: 'ap-pdf-2', medium_id: 'med-1', liberado_em: '2026-11-15T10:00:00Z' },
     { id: 'lib-demo-3', apostila_id: 'ap-pdf-1', medium_id: 'med-2', liberado_em: '2026-11-15T10:00:00Z' }
   ],
+  apostilasLogs: [
+    {
+      id: 'log-demo-1',
+      apostila_id: 'ap-pdf-1',
+      medium_id: 'med-1',
+      acao: 'leitura_online',
+      user_agent: 'Chrome Mobile / Android',
+      created_at: '2026-11-22T20:15:00Z'
+    },
+    {
+      id: 'log-demo-2',
+      apostila_id: 'ap-pdf-1',
+      medium_id: 'med-1',
+      acao: 'download_pdf',
+      user_agent: 'Chrome Mobile / Android',
+      created_at: '2026-11-22T20:18:00Z'
+    }
+  ],
+  diarioEntries: [
+    {
+      id: 'dia-demo-1',
+      medium_id: 'med-1',
+      data_gira: '2026-11-21',
+      linha: 'Caboclos',
+      entidade: 'Caboclo Pena Branca',
+      orientacoes: 'Firmeza firme na mata. Orientou manter o banho de alecrim e guiné antes das giras de quarta-feira.',
+      firmezas: 'Vela verde no Congá e banho de ervas frescas'
+    }
+  ],
+  fluxoCaixa: [
+    {
+      id: 'cx-1',
+      tipo: 'entrada',
+      categoria: 'Mensalidades',
+      descricao: 'Arrecadação mensalidades Novembro/2026',
+      valor: 1800,
+      data: '2026-11-10',
+      fundo_terreno: false
+    },
+    {
+      id: 'cx-2',
+      tipo: 'entrada',
+      categoria: 'Evento Beneficente',
+      descricao: 'Roda de Samba & Feijoada Pró-Terreno',
+      valor: 1450,
+      data: '2026-11-15',
+      fundo_terreno: true
+    },
+    {
+      id: 'cx-3',
+      tipo: 'entrada',
+      categoria: 'Doação Pix',
+      descricao: 'Doações avulsas consulentes (Fundo Terreno)',
+      valor: 620,
+      data: '2026-11-20',
+      fundo_terreno: true
+    },
+    {
+      id: 'cx-4',
+      tipo: 'saida',
+      categoria: 'Manutenção & Velas',
+      descricao: 'Compra de velas palito, velas de 7 dias, pemba e ervas',
+      valor: 430,
+      data: '2026-11-12',
+      fundo_terreno: false
+    }
+  ],
+  fundoTerrenoMeta: 25000,
+  escalasLimpeza: [
+    {
+      id: 'esc-1',
+      data: '2026-11-28',
+      turno: 'Sábado · 13h00',
+      setor: 'Congá, Tronqueira e Salão Principal',
+      voluntarios: ['Ana Clara Souza', 'Carlos Eduardo Lima'],
+      observacoes: 'Seguir ordem da Apostila 3 (do Congá para a porta de entrada).'
+    },
+    {
+      id: 'esc-2',
+      data: '2026-12-02',
+      turno: 'Quarta-feira · 13h00',
+      setor: 'Cozinha, Banheiros e Área Externa',
+      voluntarios: ['Mariana Oliveira', 'João Pedro Santos'],
+      observacoes: 'Conferir estoque de material de limpeza antes de encerrar.'
+    }
+  ],
+  pushEnabled: false,
   houseConfig: {
     pixKey: 'pix@tupta.org.br',
     pixBeneficiario: 'Tenda de Umbanda Pai Tomé das Almas',
@@ -610,6 +697,23 @@ export const store = {
     return (this.state.apostilasLiberacoes || []).some(
       (l) => l.apostila_id === apostilaId && l.medium_id === mediumId
     );
+  },
+
+  getUnreadDirectionRepliesCount() {
+    const u = this.state.user;
+    if (!u) return 0;
+    if (u.perfil === 'admin') {
+      return (this.state.mensagensDirecao || []).filter((m) => !m.resposta_direcao).length;
+    }
+    return (this.state.mensagensDirecao || []).filter(
+      (m) => m.remetente_id === u.uid && Boolean(m.resposta_direcao)
+    ).length;
+  },
+
+  getFundoTerrenoTotal() {
+    return (this.state.fluxoCaixa || [])
+      .filter((item) => item.tipo === 'entrada' && item.fundo_terreno)
+      .reduce((acc, item) => acc + Number(item.valor || 0), 0);
   },
 
   getAuthorizedApostilasPdf() {

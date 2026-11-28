@@ -1,0 +1,766 @@
+/* ==================== 1. TELA DE LOGIN ==================== */
+.login-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: var(--bg-app);
+  position: relative;
+}
+
+.login-card-shell {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.login-hero-top {
+  height: 170px;
+  background: url('../assets/banner-conga.svg') center/cover no-repeat;
+  position: relative;
+}
+
+.login-hero-top::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(43, 23, 10, 0.15) 0%, var(--bg-app) 100%);
+}
+
+.login-hero-desktop-copy {
+  display: none;
+}
+
+.login-body {
+  padding: 0 22px 24px;
+  margin-top: -54px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.login-logo {
+  width: 98px;
+  height: 98px;
+  margin-bottom: 6px;
+}
+
+.login-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+
+.login-subtitle {
+  margin: 4px 0 22px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.login-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.login-forgot {
+  text-align: center;
+  margin-top: 6px;
+}
+
+.login-demo-box {
+  margin-top: 20px;
+  width: 100%;
+  background: var(--bg-card-soft);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.login-demo-box p {
+  margin: 0 0 8px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-align: center;
+}
+
+.login-demo-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.login-hero-bottom {
+  height: 96px;
+  background: url('../assets/banner-guias.svg') center/cover no-repeat;
+  position: relative;
+  margin-top: 16px;
+}
+
+.login-hero-bottom::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, var(--bg-app) 0%, rgba(251, 247, 240, 0.1) 100%);
+}
+
+/* Login Split Card em Tablet/Desktop */
+@media (min-width: 768px) {
+  .login-screen {
+    justify-content: center;
+    align-items: center;
+    padding: 28px;
+    background: radial-gradient(circle at top, #F6EDE0 0%, var(--bg-desk) 100%);
+  }
+
+  .login-card-shell {
+    flex: initial;
+    max-width: 920px;
+    min-height: 560px;
+    background: var(--bg-app);
+    border: 1px solid var(--border-strong);
+    border-radius: 26px;
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+  }
+
+  .login-hero-top {
+    height: auto;
+    min-height: 100%;
+    padding: 36px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background-image: linear-gradient(180deg, rgba(38, 20, 9, 0.25) 0%, rgba(38, 20, 9, 0.85) 100%),
+      url('../assets/banner-conga.svg');
+  }
+
+  .login-hero-top::after {
+    display: none;
+  }
+
+  .login-hero-desktop-copy {
+    display: block;
+    color: #FFFDF8;
+    position: relative;
+    z-index: 2;
+  }
+
+  .login-hero-desktop-copy h2 {
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    color: #FFE49E;
+  }
+
+  .login-hero-desktop-copy p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    opacity: 0.92;
+  }
+
+  .login-body {
+    margin-top: 0;
+    padding: 38px 36px;
+    justify-content: center;
+  }
+
+  .login-hero-bottom {
+    display: none;
+  }
+}
+
+/* ==================== 2. BANNERS DE BOAS-VINDAS ==================== */
+.hero-banner {
+  position: relative;
+  padding: 22px 18px 18px;
+  color: #FFFFFF;
+  background-size: cover;
+  background-position: center;
+  overflow: hidden;
+}
+
+.hero-banner--admin {
+  background-image: linear-gradient(95deg, rgba(46, 25, 11, 0.88) 0%, rgba(46, 25, 11, 0.56) 65%, rgba(46, 25, 11, 0.35) 100%),
+    url('../assets/banner-conga.svg');
+  min-height: 124px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.hero-banner--medium {
+  background-image: linear-gradient(180deg, rgba(251, 247, 240, 0.15) 0%, rgba(251, 247, 240, 0.94) 72%, var(--bg-app) 100%),
+    url('../assets/banner-guias.svg');
+  color: var(--text-primary);
+  padding-top: 44px;
+  padding-bottom: 12px;
+}
+
+.hero-banner h1 {
+  margin: 0;
+  font-size: 1.38rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.hero-banner p {
+  margin: 4px 0 0;
+  font-size: 0.88rem;
+  opacity: 0.92;
+}
+
+@media (min-width: 768px) {
+  .hero-banner {
+    margin: 20px 24px 0;
+    border-radius: 20px;
+    padding: 26px 28px;
+  }
+
+  .hero-banner--medium {
+    border: 1px solid var(--border-soft);
+    background-image: linear-gradient(95deg, rgba(251, 247, 240, 0.96) 0%, rgba(251, 247, 240, 0.72) 55%, rgba(251, 247, 240, 0.28) 100%),
+      url('../assets/banner-guias.svg');
+    padding: 28px;
+  }
+
+  .hero-banner h1 {
+    font-size: 1.6rem;
+  }
+}
+
+/* ==================== 3. PAINEL ADMINISTRATIVO ==================== */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kpi-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.kpi-icon--gold { background: #FBF0D2; color: #A66E12; }
+.kpi-icon--green { background: var(--success-bg); color: var(--success); }
+.kpi-icon--red { background: var(--danger-bg); color: var(--danger); }
+.kpi-icon--amber { background: #F9EBC7; color: var(--brand-brown); }
+
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.1;
+}
+
+.kpi-value--money {
+  font-size: 1.12rem;
+}
+
+.kpi-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.quick-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .kpi-grid,
+  .quick-grid-2 {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+}
+
+.quick-tile {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  padding: 16px 12px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.quick-tile:hover {
+  border-color: var(--brand-gold);
+  transform: translateY(-2px);
+}
+
+.quick-tile-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--bg-card-soft);
+  color: var(--brand-brown);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==================== 4. HOME DO MÉDIUM ==================== */
+.medium-home-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 820px) {
+  .medium-home-grid {
+    grid-template-columns: 1.15fr 1fr;
+    align-items: start;
+    gap: 20px;
+  }
+}
+
+.fee-highlight-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.fee-highlight-label {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.fee-highlight-amount {
+  margin: 0;
+  font-size: 1.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.fee-highlight-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86rem;
+  color: var(--text-secondary);
+}
+
+.quick-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.quick-grid-3 .quick-tile {
+  padding: 14px 8px;
+  font-size: 0.8rem;
+}
+
+.notice-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.notice-thumb {
+  width: 66px;
+  height: 66px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.notice-content h3 {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.notice-content p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+/* ==================== 5. DETALHES DA MENSALIDADE ==================== */
+.screen-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.two-col-desktop {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+@media (min-width: 820px) {
+  .two-col-desktop {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+    gap: 20px;
+  }
+}
+
+.month-pill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.month-nav-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 0.96rem;
+}
+
+.month-arrow-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-brown);
+}
+
+.fee-total-block {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.fee-total-block span {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.fee-total-block strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.fee-breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.92rem;
+  padding: 6px 0;
+}
+
+.fee-breakdown-row .val-paid {
+  color: var(--success);
+  font-weight: 800;
+}
+
+.fee-breakdown-row .val-rest {
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.progress-caption {
+  margin-top: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--brand-blue);
+}
+
+.obs-box {
+  background: var(--bg-note);
+  border: 1px solid #EDD9A3;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: #4D3B18;
+}
+
+.payment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+}
+
+.payment-item-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.payment-item-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.check-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ==================== 6. CALENDÁRIO DA CASA ==================== */
+.calendar-month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.calendar-month-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.calendar-weekdays,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+  text-align: center;
+}
+
+.calendar-weekdays span {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  padding-bottom: 6px;
+}
+
+.calendar-day {
+  height: 38px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 auto;
+  width: 38px;
+  transition: background 0.12s ease;
+}
+
+.calendar-day:hover:not(.calendar-day--empty) {
+  background: var(--bg-card-soft);
+}
+
+.calendar-day--empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.calendar-day--gira,
+.calendar-day--gira:hover {
+  background: var(--brand-blue);
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.calendar-day--reuniao,
+.calendar-day--reuniao:hover {
+  background: var(--brand-brown);
+  color: #FFFFFF;
+  font-weight: 800;
+}
+
+.calendar-day--selected {
+  outline: 2px solid var(--brand-gold);
+  outline-offset: 2px;
+}
+
+.event-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.event-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  width: 100%;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+
+.event-card:hover {
+  border-color: var(--brand-gold);
+  transform: translateY(-1px);
+}
+
+.event-date-pill {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--brand-blue);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.05;
+}
+
+.event-date-pill--brown {
+  background: var(--brand-brown);
+}
+
+.event-date-pill strong {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.event-date-pill span {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.event-info {
+  flex: 1;
+}
+
+.event-info h4 {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 800;
+}
+
+.event-info p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+/* ==================== 7. LISTAS / PLACEHOLDERS MÓDULOS 2-5 ==================== */
+.list-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.responsive-cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .responsive-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+}
+
+.row-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  width: 100%;
+  text-align: left;
+}
+
+.avatar-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--brand-brown-soft);
+  color: var(--brand-brown);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}

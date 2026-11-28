@@ -1,0 +1,187 @@
+import { store } from './store.js';
+import { router } from './router.js';
+import { supabase, isSupabaseConfigured } from './supabase-config.js';
+import { supabaseService } from './services/supabase.service.js';
+import { renderAppShell, bindShellEvents, openModal, showToast } from './components/shell.js';
+import { renderLoginView, bindLoginEvents, setAuthNotice } from './views/auth.view.js';
+import { renderPublicView, bindPublicEvents } from './views/public.view.js';
+import { renderAdminDashboardView, bindAdminDashboardEvents } from './views/admin-dashboard.view.js';
+import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.view.js';
+import { renderFeeDetailsView, bindFeeDetailsEvents } from './views/fee-details.view.js';
+import { renderCalendarView, bindCalendarEvents } from './views/calendar.view.js';
+import { renderMediunsView, bindMediunsEvents } from './views/mediuns.view.js';
+import {
+  renderApostilaView,
+  bindApostilaEvents,
+  cleanupApostilaProtection
+} from './views/apostila.view.js';
+import {
+  renderComunicadosView,
+  renderProfileView,
+  renderDirecaoView,
+  renderReportsPlaceholderView,
+  renderMenuView,
+  bindSecondaryEvents
+} from './views/secondary.view.js';
+
+const appRoot = document.getElementById('app');
+
+function openPasswordRecoveryModal() {
+  openModal({
+    title: 'Definir Nova Senha',
+    bodyHtml: `
+      <form id="recovery-password-form" class="login-form">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+          Digite sua nova senha de acesso ao TUPTA.
+        </p>
+        <div class="input-box">
+          <input id="new-recovery-pass" type="password" minlength="6" placeholder="Nova senha (mínimo 6 caracteres)" required />
+        </div>
+        <button type="submit" class="btn-primary btn-primary--centered">Salvar Nova Senha</button>
+      </form>
+    `,
+    onMount: (root, close) => {
+      root.querySelector('#recovery-password-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = root.querySelector('#new-recovery-pass').value;
+        const { error } = await supabase.auth.updateUser({ password });
+        close();
+        if (error) {
+          showToast(`Erro ao atualizar senha: ${error.message}`);
+        } else {
+          showToast('Senha atualizada com sucesso!');
+        }
+      });
+    }
+  });
+}
+
+function renderScreen(route) {
+  cleanupApostilaProtection();
+
+  if (route === 'public-area') {
+    appRoot.innerHTML = renderPublicView();
+    bindPublicEvents(appRoot);
+    return;
+  }
+
+  // REGRA CRÍTICA (TUPTA-04): Usuário inativo nunca entra em rota restrita
+  if (store.state.user && store.state.user.status === 'inativo') {
+    store.signOutSupabase();
+    setAuthNotice('Seu acesso está temporariamente inativo. Procure a direção do TUPTA.');
+    appRoot.innerHTML = renderLoginView();
+    bindLoginEvents(appRoot);
+    return;
+  }
+
+  if (!store.state.user || route === 'login') {
+    appRoot.innerHTML = renderLoginView();
+    bindLoginEvents(appRoot);
+    return;
+  }
+
+  let contentHtml = '';
+  let showBack = false;
+  let bindView = null;
+
+  switch (route) {
+    case 'admin-dashboard':
+      contentHtml = renderAdminDashboardView();
+      bindView = bindAdminDashboardEvents;
+      break;
+    case 'medium-home':
+      contentHtml = renderMediumHomeView();
+      bindView = bindMediumHomeEvents;
+      break;
+    case 'fee-details':
+      contentHtml = renderFeeDetailsView();
+      showBack = true;
+      bindView = bindFeeDetailsEvents;
+      break;
+    case 'calendar':
+      contentHtml = renderCalendarView();
+      showBack = true;
+      bindView = bindCalendarEvents;
+      break;
+    case 'mediuns':
+      contentHtml = renderMediunsView();
+      showBack = true;
+      bindView = bindMediunsEvents;
+      break;
+    case 'apostila':
+      contentHtml = renderApostilaView();
+      showBack = true;
+      bindView = bindApostilaEvents;
+      break;
+    case 'comunicados':
+      contentHtml = renderComunicadosView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'direcao':
+      contentHtml = renderDirecaoView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'profile':
+      contentHtml = renderProfileView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'reports':
+      contentHtml = renderReportsPlaceholderView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'menu':
+      contentHtml = renderMenuView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    default:
+      contentHtml =
+        store.state.user.perfil === 'admin' ? renderAdminDashboardView() : renderMediumHomeView();
+      bindView =
+        store.state.user.perfil === 'admin' ? bindAdminDashboardEvents : bindMediumHomeEvents;
+      break;
+  }
+
+  appRoot.innerHTML = renderAppShell({ route, contentHtml, showBack });
+  bindShellEvents(appRoot);
+  if (typeof bindView === 'function') {
+    bindView(appRoot);
+  }
+}
+
+async function bootstrap() {
+  if (isSupabaseConfigured() && supabase) {
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        openPasswordRecoveryModal();
+      } else if (event === 'SIGNED_OUT') {
+        store.logout();
+      }
+    });
+
+    try {
+      const sessionRes = await store.loadSessionFromSupabase();
+      if (sessionRes.status === 'authenticated') {
+        await supabaseService.syncAuthenticatedData();
+      } else {
+        if (sessionRes.status === 'inactive') {
+          setAuthNotice(sessionRes.message);
+        }
+        await supabaseService.syncPublicData();
+      }
+    } catch (err) {
+      console.warn('Erro ao inicializar sessão Supabase:', err);
+    }
+  }
+
+  router.init(renderScreen);
+  if (isSupabaseConfigured() && !store.state.user && window.location.hash.includes('type=recovery')) {
+    openPasswordRecoveryModal();
+  }
+}
+
+bootstrap();

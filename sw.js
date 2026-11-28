@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tupta-app-shell-v1';
+const CACHE_NAME = 'tupta-app-shell-v2';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -16,7 +16,21 @@ const APP_SHELL_ASSETS = [
   './js/app.js',
   './js/router.js',
   './js/store.js',
-  './js/supabase-config.js'
+  './js/supabase-config.js',
+  './js/utils/format.js',
+  './js/utils/icons.js',
+  './js/components/shell.js',
+  './js/components/signature-pad.js',
+  './js/services/supabase.service.js',
+  './js/views/admin-dashboard.view.js',
+  './js/views/apostila.view.js',
+  './js/views/auth.view.js',
+  './js/views/calendar.view.js',
+  './js/views/fee-details.view.js',
+  './js/views/medium-home.view.js',
+  './js/views/mediuns.view.js',
+  './js/views/public.view.js',
+  './js/views/secondary.view.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -51,7 +65,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Nunca interceptar chamadas à API do Supabase, CDN ou origens externas
   if (
     url.origin !== self.location.origin ||
     url.hostname.includes('supabase.co') ||
@@ -63,7 +76,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Navegação SPA: Network-First com fallback para index.html em cache
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -79,7 +91,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Assets estáticos locais: Network-First com fallback em cache
   event.respondWith(
     fetch(request)
       .then((response) => {
@@ -90,5 +101,41 @@ self.addEventListener('fetch', (event) => {
         return response;
       })
       .catch(() => caches.match(request))
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'TUPTA — Tenda de Umbanda Pai Tomé das Almas',
+    body: 'Você tem uma nova atualização na casa.',
+    url: './index.html'
+  };
+  if (event.data) {
+    try {
+      payload = { ...payload, ...event.data.json() };
+    } catch {
+      payload.body = event.data.text();
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: './assets/logo-tupta.svg',
+      badge: './assets/logo-tupta.svg',
+      data: { url: payload.url || './index.html' }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || './index.html';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })
   );
 });

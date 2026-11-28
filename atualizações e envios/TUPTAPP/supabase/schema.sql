@@ -1,0 +1,813 @@
+-- ============================================================================
+-- TUPTAPP — Tenda de Umbanda Pai Tomé das Almas
+-- Script completo para execução no SQL Editor do Supabase
+-- Inclui: Tabelas, Índices, Funções auxiliares, Triggers, RLS e Storage Buckets
+-- ============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ============================================================================
+-- 1. TABELAS PRINCIPAIS
+-- ============================================================================
+
+-- 1.1 Perfis de usuários (vinculado a auth.users)
+CREATE TABLE IF NOT EXISTS public.profiles (
+  id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  nome text NOT NULL,
+  email text,
+  telefone text,
+  data_nascimento date,
+  sexo text,
+  role text NOT NULL DEFAULT 'consulente'
+    CHECK (role IN ('consulente', 'pre_medium', 'medium', 'admin')),
+  status text NOT NULL DEFAULT 'ativo'
+    CHECK (status IN ('ativo', 'inativo')),
+  funcao_casa text DEFAULT 'Médium em Desenvolvimento',
+  orixas_guias jsonb NOT NULL DEFAULT '{}'::jsonb,
+  diario_espiritual text NOT NULL DEFAULT '',
+  valor_mensalidade numeric(10, 2) NOT NULL DEFAULT 100.00 CHECK (valor_mensalidade >= 0),
+  vencimento_dia integer NOT NULL DEFAULT 10 CHECK (vencimento_dia BETWEEN 1 AND 31),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.2 Pré-cadastros públicos ("Quero entrar para a casa")
+CREATE TABLE IF NOT EXISTS public.pre_cadastros_consulentes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome text NOT NULL,
+  telefone text NOT NULL,
+  email text,
+  mensagem text,
+  status text NOT NULL DEFAULT 'pendente'
+    CHECK (status IN ('pendente', 'em_barco', 'arquivado')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.3 Barcos de Búzios
+CREATE TABLE IF NOT EXISTS public.barcos_buzios (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome_barco text NOT NULL,
+  data_jogo date,
+  valor numeric(10, 2) NOT NULL DEFAULT 0 CHECK (valor >= 0),
+  lista_materiais text DEFAULT '',
+  status text NOT NULL DEFAULT 'aberto'
+    CHECK (status IN ('aberto', 'concluido')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.4 Participantes dos Barcos de Búzios
+CREATE TABLE IF NOT EXISTS public.barco_participantes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  barco_id uuid NOT NULL REFERENCES public.barcos_buzios(id) ON DELETE CASCADE,
+  profile_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  pre_cadastro_id uuid REFERENCES public.pre_cadastros_consulentes(id) ON DELETE SET NULL,
+  nome text NOT NULL,
+  valor_pago numeric(10, 2) NOT NULL DEFAULT 0 CHECK (valor_pago >= 0),
+  confirmado boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.5 Obrigações Espirituais (histórico preservado mesmo se médium inativar)
+CREATE TABLE IF NOT EXISTS public.obrigacoes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  tipo text NOT NULL
+    CHECK (tipo IN ('buzios', 'anjo_guarda', 'batismo', 'coroacao', 'outro')),
+  data_realizacao date NOT NULL,
+  observacoes text DEFAULT '',
+  registrado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.6 Mensalidades por competência (YYYY-MM)
+CREATE TABLE IF NOT EXISTS public.mensalidades (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  competencia text NOT NULL CHECK (competencia ~ '^\d{4}-\d{2}$'),
+  vencimento_dia integer NOT NULL DEFAULT 10 CHECK (vencimento_dia BETWEEN 1 AND 31),
+  valor_total numeric(10, 2) NOT NULL DEFAULT 100.00 CHECK (valor_total >= 0),
+  valor_pago numeric(10, 2) NOT NULL DEFAULT 0.00 CHECK (valor_pago >= 0),
+  status text NOT NULL DEFAULT 'pendente'
+    CHECK (status IN ('pendente', 'parcial', 'pago', 'atrasado')),
+  observacoes text DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (medium_id, competencia)
+);
+
+-- 1.7 Pagamentos de Mensalidade (suporte a pagamento integral, parcial e comprovante Pix)
+CREATE TABLE IF NOT EXISTS public.pagamentos_mensalidade (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mensalidade_id uuid NOT NULL REFERENCES public.mensalidades(id) ON DELETE CASCADE,
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  valor numeric(10, 2) NOT NULL CHECK (valor > 0),
+  forma_pagamento text NOT NULL DEFAULT 'Pix',
+  data_pagamento date NOT NULL DEFAULT CURRENT_DATE,
+  observacoes text DEFAULT '',
+  comprovante_url text,
+  status_validacao text NOT NULL DEFAULT 'pendente'
+    CHECK (status_validacao IN ('pendente', 'validado', 'rejeitado')),
+  validado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  validado_em timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.8 Termos de Aceite & Assinaturas Digitais
+CREATE TABLE IF NOT EXISTS public.termos_assinados (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  profile_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  tipo_termo text NOT NULL
+    CHECK (tipo_termo IN ('lgpd_sigilo', 'barco_buzios', 'mensalidade')),
+  aceito boolean NOT NULL DEFAULT true,
+  assinatura_url text NOT NULL,
+  user_agent text,
+  assinado_em timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.9 Apostila Digital Protegida
+CREATE TABLE IF NOT EXISTS public.apostila_conteudos (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  categoria text NOT NULL
+    CHECK (categoria IN ('fundamentos', 'pontos', 'ervas_banhos', 'orixas')),
+  titulo text NOT NULL,
+  conteudo text NOT NULL,
+  ordem integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.10 Eventos do Calendário
+CREATE TABLE IF NOT EXISTS public.eventos_calendario (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  data date NOT NULL,
+  titulo text NOT NULL,
+  horario text DEFAULT '',
+  tipo text NOT NULL DEFAULT 'gira'
+    CHECK (tipo IN ('gira', 'reuniao', 'evento')),
+  descricao text DEFAULT '',
+  visibilidade text NOT NULL DEFAULT 'publico'
+    CHECK (visibilidade IN ('publico', 'mediuns')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.11 Comunicados da Casa
+CREATE TABLE IF NOT EXISTS public.comunicados (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  titulo text NOT NULL,
+  resumo text NOT NULL,
+  conteudo text DEFAULT '',
+  data_publicacao date NOT NULL DEFAULT CURRENT_DATE,
+  imagem_url text DEFAULT './assets/gira-cafe.svg',
+  visibilidade text NOT NULL DEFAULT 'mediuns'
+    CHECK (visibilidade IN ('publico', 'mediuns')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- 1.12 Mensagens Privadas à Direção & Feedback do App
+CREATE TABLE IF NOT EXISTS public.mensagens_direcao (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  remetente_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT,
+  tipo text NOT NULL CHECK (tipo IN ('duvida_pai', 'feedback_app')),
+  assunto text NOT NULL,
+  mensagem text NOT NULL,
+  resposta_direcao text,
+  respondido_em timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Índices úteis para performance
+CREATE INDEX IF NOT EXISTS idx_profiles_role_status ON public.profiles(role, status);
+CREATE INDEX IF NOT EXISTS idx_obrigacoes_medium ON public.obrigacoes(medium_id, data_realizacao DESC);
+CREATE INDEX IF NOT EXISTS idx_mensalidades_medium_comp ON public.mensalidades(medium_id, competencia);
+CREATE INDEX IF NOT EXISTS idx_pagamentos_mensalidade ON public.pagamentos_mensalidade(mensalidade_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_termos_profile ON public.termos_assinados(profile_id, tipo_termo);
+CREATE INDEX IF NOT EXISTS idx_apostila_cat_ordem ON public.apostila_conteudos(categoria, ordem);
+CREATE INDEX IF NOT EXISTS idx_eventos_data_vis ON public.eventos_calendario(data, visibilidade);
+CREATE INDEX IF NOT EXISTS idx_comunicados_data_vis ON public.comunicados(data_publicacao DESC, visibilidade);
+CREATE INDEX IF NOT EXISTS idx_mensagens_remetente ON public.mensagens_direcao(remetente_id, created_at DESC);
+
+-- ============================================================================
+-- 2. FUNÇÕES AUXILIARES DE SEGURANÇA E TRIGGERS
+-- ============================================================================
+
+-- Verifica se usuário autenticado é admin ativo (Pai Felipe / Júlia)
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND role = 'admin'
+      AND status = 'ativo'
+  );
+$$;
+
+-- Verifica se usuário autenticado é integrante ativo da corrente (pré-médium, médium ou admin)
+CREATE OR REPLACE FUNCTION public.is_active_member()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND status = 'ativo'
+      AND role IN ('pre_medium', 'medium', 'admin')
+  );
+$$;
+
+-- Verifica se usuário autenticado é médium ativo ou admin (acesso à apostila digital)
+CREATE OR REPLACE FUNCTION public.is_active_medium_or_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND status = 'ativo'
+      AND role IN ('medium', 'admin')
+  );
+$$;
+
+-- Cria perfil automaticamente ao cadastrar usuário no Auth
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  INSERT INTO public.profiles (id, nome, email, role, status)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data ->> 'nome', split_part(COALESCE(NEW.email, 'Novo Integrante'), '@', 1)),
+    NEW.email,
+    'consulente',
+    'ativo'
+  )
+  ON CONFLICT (id) DO NOTHING;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW
+  EXECUTE FUNCTION public.handle_new_user();
+
+-- Impede que usuários não-admin alterem role, status ou regras financeiras próprias
+CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF NOT public.is_admin() THEN
+    IF NEW.role IS DISTINCT FROM OLD.role
+       OR NEW.status IS DISTINCT FROM OLD.status
+       OR NEW.valor_mensalidade IS DISTINCT FROM OLD.valor_mensalidade
+       OR NEW.vencimento_dia IS DISTINCT FROM OLD.vencimento_dia
+       OR NEW.funcao_casa IS DISTINCT FROM OLD.funcao_casa THEN
+      RAISE EXCEPTION 'Somente a administração pode alterar role, status, função ou parâmetros financeiros.';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_profile_privilege_escalation ON public.profiles;
+CREATE TRIGGER trg_prevent_profile_privilege_escalation
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW
+  EXECUTE FUNCTION public.prevent_profile_privilege_escalation();
+
+-- Recalcula automaticamente o valor pago e status da mensalidade quando um pagamento é validado
+CREATE OR REPLACE FUNCTION public.sync_mensalidade_totals()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_mensalidade_id uuid;
+  v_total_pago numeric(10, 2);
+  v_valor_total numeric(10, 2);
+  v_novo_status text;
+BEGIN
+  v_mensalidade_id := COALESCE(NEW.mensalidade_id, OLD.mensalidade_id);
+
+  SELECT COALESCE(SUM(valor), 0)
+    INTO v_total_pago
+    FROM public.pagamentos_mensalidade
+   WHERE mensalidade_id = v_mensalidade_id
+     AND status_validacao = 'validado';
+
+  SELECT valor_total
+    INTO v_valor_total
+    FROM public.mensalidades
+   WHERE id = v_mensalidade_id;
+
+  IF v_valor_total IS NOT NULL THEN
+    IF v_total_pago >= v_valor_total AND v_valor_total > 0 THEN
+      v_novo_status := 'pago';
+    ELSIF v_total_pago > 0 THEN
+      v_novo_status := 'parcial';
+    ELSE
+      v_novo_status := 'pendente';
+    END IF;
+
+    UPDATE public.mensalidades
+       SET valor_pago = v_total_pago,
+           status = v_novo_status
+     WHERE id = v_mensalidade_id;
+  END IF;
+
+  RETURN COALESCE(NEW, OLD);
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sync_mensalidade_totals ON public.pagamentos_mensalidade;
+CREATE TRIGGER trg_sync_mensalidade_totals
+  AFTER INSERT OR UPDATE OR DELETE ON public.pagamentos_mensalidade
+  FOR EACH ROW
+  EXECUTE FUNCTION public.sync_mensalidade_totals();
+
+-- ============================================================================
+-- 3. ROW LEVEL SECURITY (RLS)
+-- ============================================================================
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pre_cadastros_consulentes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.barcos_buzios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.barco_participantes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.obrigacoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mensalidades ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pagamentos_mensalidade ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.termos_assinados ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.apostila_conteudos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.eventos_calendario ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.comunicados ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mensagens_direcao ENABLE ROW LEVEL SECURITY;
+
+-- PROFILES (NUNCA EXCLUIR MÉDIUNS!)
+DROP POLICY IF EXISTS "profiles_select_own_or_admin" ON public.profiles;
+CREATE POLICY "profiles_select_own_or_admin"
+  ON public.profiles FOR SELECT
+  TO authenticated
+  USING (auth.uid() = id OR public.is_admin());
+
+DROP POLICY IF EXISTS "profiles_update_own_active_or_admin" ON public.profiles;
+CREATE POLICY "profiles_update_own_active_or_admin"
+  ON public.profiles FOR UPDATE
+  TO authenticated
+  USING ((auth.uid() = id AND status = 'ativo') OR public.is_admin())
+  WITH CHECK ((auth.uid() = id AND status = 'ativo') OR public.is_admin());
+
+DROP POLICY IF EXISTS "profiles_never_delete" ON public.profiles;
+CREATE POLICY "profiles_never_delete"
+  ON public.profiles FOR DELETE
+  TO authenticated
+  USING (false);
+
+-- PRE_CADASTROS_CONSULENTES (público envia; apenas admin lê e atualiza)
+DROP POLICY IF EXISTS "pre_cadastros_insert_public" ON public.pre_cadastros_consulentes;
+CREATE POLICY "pre_cadastros_insert_public"
+  ON public.pre_cadastros_consulentes FOR INSERT
+  TO anon, authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "pre_cadastros_admin_select" ON public.pre_cadastros_consulentes;
+CREATE POLICY "pre_cadastros_admin_select"
+  ON public.pre_cadastros_consulentes FOR SELECT
+  TO authenticated
+  USING (public.is_admin());
+
+DROP POLICY IF EXISTS "pre_cadastros_admin_update" ON public.pre_cadastros_consulentes;
+CREATE POLICY "pre_cadastros_admin_update"
+  ON public.pre_cadastros_consulentes FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- BARCOS_BUZIOS & BARCO_PARTICIPANTES (somente admin gerencia; membros ativos consultam)
+DROP POLICY IF EXISTS "barcos_select_active_or_admin" ON public.barcos_buzios;
+CREATE POLICY "barcos_select_active_or_admin"
+  ON public.barcos_buzios FOR SELECT
+  TO authenticated
+  USING (public.is_active_member() OR public.is_admin());
+
+DROP POLICY IF EXISTS "barcos_admin_all" ON public.barcos_buzios;
+CREATE POLICY "barcos_admin_all"
+  ON public.barcos_buzios FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "barco_part_select_own_or_admin" ON public.barco_participantes;
+CREATE POLICY "barco_part_select_own_or_admin"
+  ON public.barco_participantes FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (profile_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "barco_part_admin_all" ON public.barco_participantes;
+CREATE POLICY "barco_part_admin_all"
+  ON public.barco_participantes FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- OBRIGACOES (somente admin lança/edita; médium ativo lê as próprias; inativo bloqueado)
+DROP POLICY IF EXISTS "obrigacoes_select_active_own_or_admin" ON public.obrigacoes;
+CREATE POLICY "obrigacoes_select_active_own_or_admin"
+  ON public.obrigacoes FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (medium_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "obrigacoes_admin_insert" ON public.obrigacoes;
+CREATE POLICY "obrigacoes_admin_insert"
+  ON public.obrigacoes FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "obrigacoes_admin_update" ON public.obrigacoes;
+CREATE POLICY "obrigacoes_admin_update"
+  ON public.obrigacoes FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "obrigacoes_admin_delete" ON public.obrigacoes;
+CREATE POLICY "obrigacoes_admin_delete"
+  ON public.obrigacoes FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+-- MENSALIDADES & PAGAMENTOS_MENSALIDADE
+DROP POLICY IF EXISTS "mensalidades_select_active_own_or_admin" ON public.mensalidades;
+CREATE POLICY "mensalidades_select_active_own_or_admin"
+  ON public.mensalidades FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (medium_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "mensalidades_admin_all" ON public.mensalidades;
+CREATE POLICY "mensalidades_admin_all"
+  ON public.mensalidades FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "pagamentos_select_active_own_or_admin" ON public.pagamentos_mensalidade;
+CREATE POLICY "pagamentos_select_active_own_or_admin"
+  ON public.pagamentos_mensalidade FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (medium_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "pagamentos_insert_active_own_or_admin" ON public.pagamentos_mensalidade;
+CREATE POLICY "pagamentos_insert_active_own_or_admin"
+  ON public.pagamentos_mensalidade FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.is_admin()
+    OR (
+      medium_id = auth.uid()
+      AND public.is_active_member()
+      AND status_validacao = 'pendente'
+      AND validado_por IS NULL
+    )
+  );
+
+DROP POLICY IF EXISTS "pagamentos_admin_update_delete" ON public.pagamentos_mensalidade;
+CREATE POLICY "pagamentos_admin_update_delete"
+  ON public.pagamentos_mensalidade FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "pagamentos_admin_delete" ON public.pagamentos_mensalidade;
+CREATE POLICY "pagamentos_admin_delete"
+  ON public.pagamentos_mensalidade FOR DELETE
+  TO authenticated
+  USING (public.is_admin());
+
+-- TERMOS_ASSINADOS
+DROP POLICY IF EXISTS "termos_select_active_own_or_admin" ON public.termos_assinados;
+CREATE POLICY "termos_select_active_own_or_admin"
+  ON public.termos_assinados FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (profile_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "termos_insert_active_own_or_admin" ON public.termos_assinados;
+CREATE POLICY "termos_insert_active_own_or_admin"
+  ON public.termos_assinados FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.is_admin()
+    OR (profile_id = auth.uid() AND public.is_active_member() AND aceito = true)
+  );
+
+-- APOSTILA_CONTEUDOS (BLOQUEIO IMEDIATO PARA INATIVOS E CONSULENTES)
+DROP POLICY IF EXISTS "apostila_select_only_active_mediuns" ON public.apostila_conteudos;
+CREATE POLICY "apostila_select_only_active_mediuns"
+  ON public.apostila_conteudos FOR SELECT
+  TO authenticated
+  USING (public.is_active_medium_or_admin());
+
+DROP POLICY IF EXISTS "apostila_admin_all" ON public.apostila_conteudos;
+CREATE POLICY "apostila_admin_all"
+  ON public.apostila_conteudos FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- EVENTOS_CALENDARIO & COMUNICADOS (públicos abertos; 'mediuns' bloqueado para inativos)
+DROP POLICY IF EXISTS "eventos_select_visibility" ON public.eventos_calendario;
+CREATE POLICY "eventos_select_visibility"
+  ON public.eventos_calendario FOR SELECT
+  TO anon, authenticated
+  USING (
+    visibilidade = 'publico'
+    OR (visibilidade = 'mediuns' AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "eventos_admin_all" ON public.eventos_calendario;
+CREATE POLICY "eventos_admin_all"
+  ON public.eventos_calendario FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "comunicados_select_visibility" ON public.comunicados;
+CREATE POLICY "comunicados_select_visibility"
+  ON public.comunicados FOR SELECT
+  TO anon, authenticated
+  USING (
+    visibilidade = 'publico'
+    OR (visibilidade = 'mediuns' AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "comunicados_admin_all" ON public.comunicados;
+CREATE POLICY "comunicados_admin_all"
+  ON public.comunicados FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- MENSAGENS_DIRECAO (canal privado com Pai Felipe / Direção, sem fórum público)
+DROP POLICY IF EXISTS "mensagens_select_own_or_admin" ON public.mensagens_direcao;
+CREATE POLICY "mensagens_select_own_or_admin"
+  ON public.mensagens_direcao FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (remetente_id = auth.uid() AND public.is_active_member())
+  );
+
+DROP POLICY IF EXISTS "mensagens_insert_active_own" ON public.mensagens_direcao;
+CREATE POLICY "mensagens_insert_active_own"
+  ON public.mensagens_direcao FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    remetente_id = auth.uid()
+    AND (public.is_active_member() OR public.is_admin())
+    AND resposta_direcao IS NULL
+  );
+
+DROP POLICY IF EXISTS "mensagens_admin_reply" ON public.mensagens_direcao;
+CREATE POLICY "mensagens_admin_reply"
+  ON public.mensagens_direcao FOR UPDATE
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- ============================================================================
+-- 4. STORAGE BUCKETS & POLÍTICAS DE ACESSO
+-- ============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES
+  ('public-assets', 'public-assets', true),
+  ('comprovantes-pix', 'comprovantes-pix', false),
+  ('assinaturas-digitais', 'assinaturas-digitais', false)
+ON CONFLICT (id) DO NOTHING;
+
+-- Bucket: public-assets (leitura pública, escrita somente admin)
+DROP POLICY IF EXISTS "public_assets_read" ON storage.objects;
+CREATE POLICY "public_assets_read"
+  ON storage.objects FOR SELECT
+  TO public
+  USING (bucket_id = 'public-assets');
+
+DROP POLICY IF EXISTS "public_assets_admin_write" ON storage.objects;
+CREATE POLICY "public_assets_admin_write"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (bucket_id = 'public-assets' AND public.is_admin());
+
+DROP POLICY IF EXISTS "public_assets_admin_update" ON storage.objects;
+CREATE POLICY "public_assets_admin_update"
+  ON storage.objects FOR UPDATE
+  TO authenticated
+  USING (bucket_id = 'public-assets' AND public.is_admin());
+
+DROP POLICY IF EXISTS "public_assets_admin_delete" ON storage.objects;
+CREATE POLICY "public_assets_admin_delete"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'public-assets' AND public.is_admin());
+
+-- Bucket: comprovantes-pix (privado; caminho <user_id>/arquivo)
+DROP POLICY IF EXISTS "comprovantes_pix_select" ON storage.objects;
+CREATE POLICY "comprovantes_pix_select"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'comprovantes-pix'
+    AND (
+      public.is_admin()
+      OR ((storage.foldername(name))[1] = auth.uid()::text AND public.is_active_member())
+    )
+  );
+
+DROP POLICY IF EXISTS "comprovantes_pix_insert" ON storage.objects;
+CREATE POLICY "comprovantes_pix_insert"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'comprovantes-pix'
+    AND (
+      public.is_admin()
+      OR ((storage.foldername(name))[1] = auth.uid()::text AND public.is_active_member())
+    )
+  );
+
+DROP POLICY IF EXISTS "comprovantes_pix_admin_delete" ON storage.objects;
+CREATE POLICY "comprovantes_pix_admin_delete"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (bucket_id = 'comprovantes-pix' AND public.is_admin());
+
+-- Bucket: assinaturas-digitais (privado; caminho <user_id>/arquivo)
+DROP POLICY IF EXISTS "assinaturas_select" ON storage.objects;
+CREATE POLICY "assinaturas_select"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'assinaturas-digitais'
+    AND (
+      public.is_admin()
+      OR ((storage.foldername(name))[1] = auth.uid()::text AND public.is_active_member())
+    )
+  );
+
+DROP POLICY IF EXISTS "assinaturas_insert" ON storage.objects;
+CREATE POLICY "assinaturas_insert"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'assinaturas-digitais'
+    AND (
+      public.is_admin()
+      OR ((storage.foldername(name))[1] = auth.uid()::text AND public.is_active_member())
+    )
+  );
+
+-- ============================================================================
+-- 5. DADOS INICIAIS SUGERIDOS (SEED SEGURO / IDEMPOTENTE)
+-- ============================================================================
+
+INSERT INTO public.apostila_conteudos (categoria, titulo, conteudo, ordem)
+SELECT * FROM (
+  VALUES
+    ('fundamentos', 'Os Sete Princípios da Corrente do TUPTA',
+     'A corrente mediúnica sustenta-se na disciplina, humildade, caridade gratuita, sigilo sobre atendimentos, pontualidade nas giras, preparo prévio com banhos de ervas e respeito absoluto à hierarquia espiritual da casa.', 1),
+    ('fundamentos', 'Conduta no Congá e Preparação Pré-Gira',
+     'Antes de adentrar o Congá, o médium deve manter jejum leve de carnes vermelhas e álcool nas 24h anteriores, vestir branco limpo e passado, retirar calçados e bater cabeça com concentração e respeito aos Orixás e Guias.', 2),
+    ('pontos', 'Ponto de Abertura dos Trabalhos',
+     'Eu abro a nossa gira com Deus e Nossa Senhora / Eu abro a nossa gira, Samborê Pemba, folha da Jurema / Pai Tomé das Almas vem nos abençoar / Trazendo paz e luz pro nosso congá.', 1),
+    ('ervas_banhos', 'Banho de Descarrego e Limpeza Energética',
+     'Ervas indicadas: Arruda, Guiné, Alecrim e Espada-de-São-Jorge (maceradas em água morna ou fria). Derramar do pescoço para baixo após o banho de higiene, pedindo limpeza de miasmas e renovação espiritual.', 1),
+    ('orixas', 'Oxalá e a Cor Branca na Tenda',
+     'Oxalá rege a paz, a fé e o equilíbrio de toda a casa. O uso do traje branco simboliza a entrega humilde ao trabalho de caridade e a neutralidade vibratória do médium durante a incorporação.', 1)
+) AS seed(categoria, titulo, conteudo, ordem)
+WHERE NOT EXISTS (SELECT 1 FROM public.apostila_conteudos LIMIT 1);
+
+-- ============================================================================
+-- 6. MÓDULO DE APOSTILAS EM PDF E LIBERAÇÃO INDIVIDUAL POR MÉDIUM
+-- ============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('apostilas-pdf', 'apostilas-pdf', false)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "apostilas_pdf_admin_all" ON storage.objects;
+CREATE POLICY "apostilas_pdf_admin_all"
+  ON storage.objects FOR ALL
+  TO authenticated
+  USING (bucket_id = 'apostilas-pdf' AND public.is_admin())
+  WITH CHECK (bucket_id = 'apostilas-pdf' AND public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_pdf_medium_read" ON storage.objects;
+CREATE POLICY "apostilas_pdf_medium_read"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (bucket_id = 'apostilas-pdf' AND public.is_active_member());
+
+CREATE TABLE IF NOT EXISTS public.apostilas_pdf (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  slug text UNIQUE NOT NULL,
+  titulo text NOT NULL,
+  subtitulo text DEFAULT '',
+  arquivo_path text NOT NULL,
+  total_paginas integer DEFAULT 0,
+  ordem integer NOT NULL DEFAULT 1,
+  ativo boolean NOT NULL DEFAULT true,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.apostilas_liberacoes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  apostila_id uuid NOT NULL REFERENCES public.apostilas_pdf(id) ON DELETE CASCADE,
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  liberado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  liberado_em timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (apostila_id, medium_id)
+);
+
+ALTER TABLE public.apostilas_pdf ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.apostilas_liberacoes ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "apostilas_pdf_select_authorized" ON public.apostilas_pdf;
+CREATE POLICY "apostilas_pdf_select_authorized"
+  ON public.apostilas_pdf FOR SELECT
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (
+      public.is_active_member()
+      AND EXISTS (
+        SELECT 1 FROM public.apostilas_liberacoes al
+        WHERE al.apostila_id = apostilas_pdf.id
+          AND al.medium_id = auth.uid()
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "apostilas_pdf_admin_write" ON public.apostilas_pdf;
+CREATE POLICY "apostilas_pdf_admin_write"
+  ON public.apostilas_pdf FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_lib_admin_all" ON public.apostilas_liberacoes;
+CREATE POLICY "apostilas_lib_admin_all"
+  ON public.apostilas_liberacoes FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "apostilas_lib_medium_select" ON public.apostilas_liberacoes;
+CREATE POLICY "apostilas_lib_medium_select"
+  ON public.apostilas_liberacoes FOR SELECT
+  TO authenticated
+  USING (medium_id = auth.uid() AND public.is_active_member());
+
+ALTER TABLE public.termos_assinados
+  DROP CONSTRAINT IF EXISTS termos_assinados_tipo_termo_check;
+
+INSERT INTO public.apostilas_pdf (slug, titulo, subtitulo, arquivo_path, total_paginas, ordem)
+VALUES
+  ('iniciantes', 'Apostila de Estudo para Médiuns Iniciantes', 'Fundamentos da Umbanda, raízes Bantu e Gêge, Orixás, Sete Linhas, velas, guias e conduta.', 'apostila-iniciantes.pdf', 54, 1),
+  ('desenvolvimento', 'Apostila para Médiuns em Desenvolvimento', 'Abertura de trabalhos, cruzamento da banda, pontos cantados, banhos de descarrego e preceitos.', 'apostila-desenvolvimento.pdf', 61, 2),
+  ('limpeza', 'Passo a Passo de Limpeza da T.U.P.T.A.', 'Escala de quartas e sábados e procedimentos ritualísticos de limpeza por setor do terreiro.', 'apostila-limpeza.pdf', 11, 3)
+ON CONFLICT (slug) DO NOTHING;

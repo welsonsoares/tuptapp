@@ -108,22 +108,82 @@ export function renderProfileView() {
             </div>
           </div>
 
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <h2 class="section-title">
-              <span class="section-title-left">${icons.pen} Meu Diário Espiritual</span>
-            </h2>
+          <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <h2 class="section-title" style="margin:0">
+                <span class="section-title-left">${icons.pen} Meu Diário Espiritual (Privado)</span>
+              </h2>
+              <span class="badge badge--info">Só você vê</span>
+            </div>
             <p style="margin:0;font-size:0.8rem;color:var(--text-secondary)">
-              Espaço privado para anotações pessoais das suas entidades em desenvolvimento, firmezas e orientações recebidas.
+              Registro confidencial das suas giras, entidades em desenvolvimento, pontos riscados, firmezas e banhos recomendados.
             </p>
             ${
               isActive
                 ? `
-              <form id="diario-espiritual-form" class="login-form">
-                <div class="input-box input-box--textarea">
-                  <textarea id="diario-espiritual-input" placeholder="Registre aqui pontos riscados, conselhos dos guias, ervas indicadas ou percepções de desenvolvimento...">${escapeHtml(user?.diario_espiritual || '')}</textarea>
+              <form id="diario-entry-form" class="login-form card-soft">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                  <div class="input-group">
+                    <label class="input-label">Data da Gira *</label>
+                    <div class="input-box"><input id="dia-data" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+                  </div>
+                  <div class="input-group">
+                    <label class="input-label">Linha de Trabalho *</label>
+                    <div class="input-box">
+                      <select id="dia-linha">
+                        <option value="Caboclos">Caboclos</option>
+                        <option value="Pretos Velhos">Pretos Velhos</option>
+                        <option value="Boiadeiros">Boiadeiros</option>
+                        <option value="Erês / Crianças">Erês / Crianças</option>
+                        <option value="Marinheiros">Marinheiros</option>
+                        <option value="Baianos">Baianos</option>
+                        <option value="Exu / Pombagira">Exu / Pombagira</option>
+                        <option value="Outra Linha">Outra Linha</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-                <button type="submit" class="btn-primary btn-primary--centered" id="btn-save-diario">Salvar Diário Espiritual</button>
+                <div class="input-group">
+                  <label class="input-label">Entidade / Nome em Desenvolvimento</label>
+                  <div class="input-box"><input id="dia-entidade" type="text" placeholder="Ex.: Caboclo Sete Flechas / Pai Joaquim" /></div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Orientações e Sensações da Gira *</label>
+                  <div class="input-box input-box--textarea">
+                    <textarea id="dia-orientacoes" required placeholder="Anote conselhos recebidos, evolução da incorporação, pontos cantados..."></textarea>
+                  </div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label">Firmezas / Banhos Recomendados</label>
+                  <div class="input-box"><input id="dia-firmezas" type="text" placeholder="Ex.: Banho de alecrim e arruda; vela branca" /></div>
+                </div>
+                <button type="submit" class="btn-primary btn-primary--centered">Adicionar Registro no Diário</button>
               </form>
+
+              <div class="list-stack">
+                ${
+                  (store.state.diarioEntries || []).filter((d) => d.medium_id === user?.uid).length > 0
+                    ? (store.state.diarioEntries || [])
+                        .filter((d) => d.medium_id === user?.uid)
+                        .map(
+                          (d) => `
+                      <div class="card-soft" style="display:flex;flex-direction:column;gap:6px">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                          <div>
+                            <strong style="font-size:0.88rem">${escapeHtml(d.linha)}${d.entidade ? ` · ${escapeHtml(d.entidade)}` : ''}</strong>
+                            <div style="font-size:0.74rem;color:var(--text-muted)">${formatDateBR(d.data_gira)}</div>
+                          </div>
+                          <button type="button" class="btn-chip btn-chip--danger" data-del-diario="${escapeHtml(d.id)}" style="padding:4px 8px;font-size:0.72rem">Excluir</button>
+                        </div>
+                        <p style="margin:0;font-size:0.84rem;line-height:1.45;color:var(--text-primary)">${escapeHtml(d.orientacoes)}</p>
+                        ${d.firmezas ? `<div style="font-size:0.78rem;color:var(--brand-brown)"><strong>Firmeza/Banho:</strong> ${escapeHtml(d.firmezas)}</div>` : ''}
+                      </div>
+                    `
+                        )
+                        .join('')
+                    : `<div class="empty-state-box">Nenhuma anotação espiritual registrada ainda.</div>`
+                }
+              </div>
             `
                 : `<div class="empty-state-box">Diário indisponível enquanto o cadastro estiver inativo.</div>`
             }
@@ -315,18 +375,93 @@ export function renderDirecaoView() {
 }
 
 export function renderReportsPlaceholderView() {
-  const { adminStats } = store.state;
+  const { adminStats, fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
+  const totalEntradas = fluxoCaixa.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const totalSaidas = fluxoCaixa.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const saldoCaixa = totalEntradas - totalSaidas;
+  const totalTerreno = store.getFundoTerrenoTotal();
+  const pctTerreno = Math.min(100, Math.round((totalTerreno / fundoTerrenoMeta) * 100));
+
   return `
     <div class="page-pad">
-      <h1 class="screen-heading">
-        <span style="color:var(--brand-brown);display:inline-flex">${icons.chart}</span>
-        <span>Relatórios Financeiros</span>
-      </h1>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h1 class="screen-heading" style="margin:0">
+          <span style="color:var(--brand-brown);display:inline-flex">${icons.chart}</span>
+          <span>Fluxo de Caixa &amp; Fundo Pró-Terreno</span>
+        </h1>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-chip" id="btn-export-balancete-csv">${icons.download} Exportar CSV</button>
+          <button type="button" class="btn-chip btn-chip--primary" id="btn-new-caixa-entry">${icons.plus} Lançar Movimento</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon kpi-icon--green">${icons.check}</span>
+            <span class="kpi-value kpi-value--money">${formatBRL(totalEntradas)}</span>
+          </div>
+          <span class="kpi-label">Total Entradas</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon kpi-icon--red">${icons.clock}</span>
+            <span class="kpi-value kpi-value--money">${formatBRL(totalSaidas)}</span>
+          </div>
+          <span class="kpi-label">Total Saídas</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon kpi-icon--gold">${icons.wallet}</span>
+            <span class="kpi-value kpi-value--money">${formatBRL(saldoCaixa)}</span>
+          </div>
+          <span class="kpi-label">Saldo em Caixa</span>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-icon kpi-icon--amber">${icons.users}</span>
+            <span class="kpi-value">${adminStats.mediunsAtivos}</span>
+          </div>
+          <span class="kpi-label">Médiuns Ativos</span>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <strong style="color:var(--brand-brown-dark)">Fundo Pró-Terreno T.U.P.T.A. (Doações &amp; Eventos)</strong>
+          <span class="badge badge--pago">${formatBRL(totalTerreno)} / ${formatBRL(fundoTerrenoMeta)} (${pctTerreno}%)</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill progress-fill--done" style="width:${pctTerreno}%"></div>
+        </div>
+      </div>
+
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <div class="fee-breakdown-row"><span>Médiuns ativos</span><strong>${adminStats.mediunsAtivos}</strong></div>
-        <div class="fee-breakdown-row"><span>Mensalidades pagas</span><strong style="color:var(--success)">${adminStats.mensalidadesPagas}</strong></div>
-        <div class="fee-breakdown-row"><span>Mensalidades pendentes</span><strong style="color:var(--danger)">${adminStats.mensalidadesPendentes}</strong></div>
-        <div class="fee-breakdown-row"><span>Total recebido</span><strong>${formatBRL(adminStats.totalRecebidoMes)}</strong></div>
+        <strong style="font-size:0.95rem">Movimentações Recentes do Caixa</strong>
+        <div class="list-stack">
+          ${
+            fluxoCaixa.length > 0
+              ? fluxoCaixa
+                  .map(
+                    (cx) => `
+              <div class="payment-item">
+                <div>
+                  <div class="payment-item-title">${escapeHtml(cx.descricao)}</div>
+                  <div class="payment-item-sub">
+                    ${formatDateBR(cx.data)} · ${escapeHtml(cx.categoria)}
+                    ${cx.fundo_terreno ? ' · <strong>Fundo Terreno</strong>' : ''}
+                  </div>
+                </div>
+                <strong style="color:${cx.tipo === 'entrada' ? 'var(--success)' : 'var(--danger)'}">
+                  ${cx.tipo === 'entrada' ? '+' : '-'} ${formatBRL(cx.valor)}
+                </strong>
+              </div>
+            `
+                  )
+                  .join('')
+              : `<div class="empty-state-box">Nenhum lançamento registrado.</div>`
+          }
+        </div>
       </div>
     </div>
   `;
@@ -391,6 +526,10 @@ export function renderMenuView() {
         <button type="button" class="row-item" data-go="profile">
           <strong>Meu Perfil &amp; Diário Espiritual</strong>
           <span>${icons.arrowRight}</span>
+        </button>
+        <button type="button" class="row-item" id="btn-enable-push">
+          <strong>${store.state.pushEnabled ? 'Notificações Push Ativadas ✓' : 'Ativar Notificações Push no Celular'}</strong>
+          <span>${icons.bell}</span>
         </button>
       </div>
       <button type="button" class="btn-secondary" data-action="logout">Sair do aplicativo</button>
@@ -466,18 +605,129 @@ export function bindSecondaryEvents(container) {
     });
   });
 
-  container.querySelector('#diario-espiritual-form')?.addEventListener('submit', async (e) => {
+  container.querySelector('#diario-entry-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const text = container.querySelector('#diario-espiritual-input').value;
-    const btn = container.querySelector('#btn-save-diario');
-    btn.disabled = true;
-    const res = await supabaseService.saveSpiritualDiary(text);
-    btn.disabled = false;
+    const res = await supabaseService.addDiarioEntry({
+      data_gira: container.querySelector('#dia-data').value,
+      linha: container.querySelector('#dia-linha').value,
+      entidade: container.querySelector('#dia-entidade').value,
+      orientacoes: container.querySelector('#dia-orientacoes').value,
+      firmezas: container.querySelector('#dia-firmezas').value
+    });
     if (!res.ok) {
-      showToast(`Erro ao salvar diário: ${res.error}`);
+      showToast(`Erro ao salvar registro: ${res.error}`);
       return;
     }
-    showToast('Diário Espiritual salvo com segurança!');
+    router.render();
+    showToast('Registro adicionado ao seu Diário Espiritual!');
+  });
+
+  container.querySelectorAll('[data-del-diario]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const res = await supabaseService.deleteDiarioEntry(btn.dataset.delDiario);
+      if (!res.ok) {
+        showToast(`Erro: ${res.error}`);
+        return;
+      }
+      router.render();
+      showToast('Anotação removida.');
+    });
+  });
+
+  container.querySelector('#btn-enable-push')?.addEventListener('click', async () => {
+    const res = await supabaseService.registerPushSubscription();
+    if (!res.ok) {
+      showToast(res.error || 'Não foi possível ativar notificações.');
+      return;
+    }
+    router.render();
+    showToast('Notificações Push ativadas neste dispositivo!');
+  });
+
+  container.querySelector('#btn-export-balancete-csv')?.addEventListener('click', () => {
+    const rows = [['Data', 'Tipo', 'Categoria', 'Descricao', 'Valor', 'Fundo_Terreno']];
+    (store.state.fluxoCaixa || []).forEach((c) => {
+      rows.push([c.data, c.tipo, c.categoria, `"${String(c.descricao).replace(/"/g, '""')}"`, c.valor, c.fundo_terreno ? 'Sim' : 'Nao']);
+    });
+    const csv = rows.map((r) => r.join(';')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `balancete-tupta-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Balancete CSV exportado!');
+  });
+
+  container.querySelector('#btn-new-caixa-entry')?.addEventListener('click', () => {
+    openModal({
+      title: 'Novo Lançamento no Fluxo de Caixa',
+      bodyHtml: `
+        <form id="new-caixa-form" class="login-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="input-group">
+              <label class="input-label">Tipo *</label>
+              <div class="input-box">
+                <select id="cx-tipo">
+                  <option value="entrada">Entrada (+)</option>
+                  <option value="saida">Saída (-)</option>
+                </select>
+              </div>
+            </div>
+            <div class="input-group">
+              <label class="input-label">Data *</label>
+              <div class="input-box"><input id="cx-data" type="date" value="${new Date().toISOString().slice(0, 10)}" required /></div>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Categoria *</label>
+            <div class="input-box">
+              <select id="cx-categoria">
+                <option value="Mensalidades">Mensalidades</option>
+                <option value="Doação Pix">Doação Pix</option>
+                <option value="Evento Beneficente">Evento Beneficente</option>
+                <option value="Manutenção & Velas">Manutenção &amp; Velas</option>
+                <option value="Obras & Terreno">Obras &amp; Terreno</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Descrição *</label>
+            <div class="input-box"><input id="cx-desc" type="text" placeholder="Ex.: Feijoada Pró-Terreno ou Compra de Velas" required /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Valor (R$) *</label>
+            <div class="input-box"><input id="cx-valor" type="number" step="0.01" min="0.01" required /></div>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="cx-terreno" />
+            <span>Destinar ao Fundo Pró-Terreno T.U.P.T.A.</span>
+          </label>
+          <button type="submit" class="btn-primary btn-primary--centered">Salvar Lançamento</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#new-caixa-form')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.addFluxoCaixaEntry({
+            tipo: root.querySelector('#cx-tipo').value,
+            data: root.querySelector('#cx-data').value,
+            categoria: root.querySelector('#cx-categoria').value,
+            descricao: root.querySelector('#cx-desc').value,
+            valor: root.querySelector('#cx-valor').value,
+            fundo_terreno: root.querySelector('#cx-terreno').checked
+          });
+          close();
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+          router.render();
+          showToast('Lançamento financeiro registrado!');
+        });
+      }
+    });
   });
 
   container.querySelectorAll('[data-sign-term]').forEach((btn) => {

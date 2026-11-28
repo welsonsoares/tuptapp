@@ -63,7 +63,7 @@ export function renderMediumHomeView() {
 
             <button type="button" class="quick-tile" data-go="direcao">
               <span class="quick-tile-icon">${icons.message}</span>
-              <span>Direção</span>
+              <span>Direção ${store.getUnreadDirectionRepliesCount() > 0 ? `(${store.getUnreadDirectionRepliesCount()})` : ''}</span>
             </button>
           </div>
 
