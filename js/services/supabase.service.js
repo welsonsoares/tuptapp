@@ -25,25 +25,12 @@ export const supabaseService = {
   },
 
   async initSession() {
-    const client = getSupabaseClient();
-    if (!client) return null;
-
-    const { data, error } = await client.auth.getSession();
-    if (error || !data?.session?.user) return null;
-
-    const user = data.session.user;
-    const { data: profile } = await client
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single();
-
-    if (profile) {
-      store.setUserFromProfile(profile);
+    const res = await store.loadSessionFromSupabase();
+    if (res.status === 'authenticated') {
       await this.syncAuthenticatedData();
-      return profile;
+      return res;
     }
-    return null;
+    return res;
   },
 
   async signIn(email, password) {
@@ -64,7 +51,20 @@ export const supabaseService = {
       .single();
 
     if (profError || !profile) {
+      await client.auth.signOut().catch(() => null);
+      store.logout();
       return { ok: false, error: 'Perfil do usuário não encontrado no banco.' };
+    }
+
+    // REGRA CRÍTICA (TUPTA-04): Bloquear acesso de usuário inativo sem excluir dados
+    if (profile.status === 'inativo') {
+      await client.auth.signOut().catch(() => null);
+      store.logout();
+      return {
+        ok: false,
+        inactive: true,
+        error: 'Seu acesso está temporariamente inativo. Procure a direção do TUPTA.'
+      };
     }
 
     store.setUserFromProfile(profile);
@@ -83,11 +83,7 @@ export const supabaseService = {
   },
 
   async signOut() {
-    const client = getSupabaseClient();
-    if (client) {
-      await client.auth.signOut().catch(() => null);
-    }
-    store.logout();
+    await store.signOutSupabase();
   },
 
   async syncPublicData() {

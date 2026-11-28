@@ -2,8 +2,7 @@ import { icons } from '../utils/icons.js';
 import { escapeHtml } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
-import { isSupabaseConfigured } from '../supabase-config.js';
-import { supabaseService } from '../services/supabase.service.js';
+import { supabase, isSupabaseConfigured } from '../supabase-config.js';
 
 export function showToast(message) {
   const root = document.getElementById('toast-root');
@@ -226,7 +225,10 @@ export function bindShellEvents(container) {
   });
 
   container.querySelector('[data-action="logout"]')?.addEventListener('click', async () => {
-    await supabaseService.signOut();
+    if (isSupabaseConfigured() && supabase) {
+      await supabase.auth.signOut().catch(() => null);
+    }
+    store.logout();
     router.navigate('public-area', { resetHistory: true });
     showToast('Sessão encerrada.');
   });

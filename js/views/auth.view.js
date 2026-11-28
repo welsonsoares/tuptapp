@@ -1,9 +1,16 @@
 import { icons } from '../utils/icons.js';
+import { escapeHtml } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
-import { isSupabaseConfigured } from '../supabase-config.js';
+import { supabase, isSupabaseConfigured } from '../supabase-config.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
+
+let authNotice = '';
+
+export function setAuthNotice(msg) {
+  authNotice = msg || '';
+}
 
 export function renderLoginView() {
   const configured = isSupabaseConfigured();
@@ -23,12 +30,16 @@ export function renderLoginView() {
           <h1 class="login-title">TUPTA</h1>
           <p class="login-subtitle">Tenda de Umbanda<br />Pai Tomé das Almas</p>
 
+          <div id="login-alert-box" class="card-soft" style="width:100%;margin-bottom:14px;border-left:4px solid var(--danger);background:var(--danger-bg);color:var(--danger);font-size:0.84rem;font-weight:700;display:${authNotice ? 'block' : 'none'}">
+            ${escapeHtml(authNotice)}
+          </div>
+
           <form id="login-form" class="login-form">
             <div class="input-group">
-              <label for="login-user" class="sr-only">Usuário ou e-mail</label>
+              <label for="login-user" class="sr-only">E-mail</label>
               <div class="input-box">
                 <span class="input-icon">${icons.user}</span>
-                <input id="login-user" type="text" placeholder="Usuário ou e-mail" autocomplete="username" required />
+                <input id="login-user" type="${configured ? 'email' : 'text'}" placeholder="${configured ? 'E-mail cadastrado' : 'Usuário ou e-mail'}" autocomplete="username" required />
               </div>
             </div>
 
@@ -64,7 +75,7 @@ export function renderLoginView() {
             !configured
               ? `
           <div class="login-demo-box">
-            <p>Acesso rápido de demonstração (Fallback local sem Supabase)</p>
+            <p>Entrar em Modo Demo (Supabase não configurado)</p>
             <div class="login-demo-actions">
               <button type="button" class="btn-secondary" data-demo-login="admin">Administração</button>
               <button type="button" class="btn-secondary" data-demo-login="medium">Médium</button>
@@ -84,6 +95,19 @@ export function renderLoginView() {
 export function bindLoginEvents(container) {
   const passInput = container.querySelector('#login-pass');
   const toggleBtn = container.querySelector('#toggle-pass-btn');
+  const alertBox = container.querySelector('#login-alert-box');
+
+  const showAlert = (msg) => {
+    authNotice = msg || '';
+    if (!alertBox) return;
+    if (msg) {
+      alertBox.textContent = msg;
+      alertBox.style.display = 'block';
+    } else {
+      alertBox.textContent = '';
+      alertBox.style.display = 'none';
+    }
+  };
 
   toggleBtn?.addEventListener('click', () => {
     const isPass = passInput.type === 'password';
@@ -92,6 +116,7 @@ export function bindLoginEvents(container) {
   });
 
   container.querySelector('#btn-public-area')?.addEventListener('click', async () => {
+    showAlert('');
     if (isSupabaseConfigured()) {
       await supabaseService.syncPublicData();
     }
@@ -100,25 +125,69 @@ export function bindLoginEvents(container) {
 
   container.querySelector('#login-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const userVal = container.querySelector('#login-user').value.trim();
-    const passVal = container.querySelector('#login-pass').value;
+    showAlert('');
+    const email = container.querySelector('#login-user').value.trim();
+    const password = container.querySelector('#login-pass').value;
     const submitBtn = container.querySelector('#btn-login-submit');
 
-    if (isSupabaseConfigured()) {
+    if (isSupabaseConfigured() && supabase) {
       submitBtn.disabled = true;
-      const res = await supabaseService.signIn(userVal, passVal);
-      submitBtn.disabled = false;
-      if (!res.ok) {
-        showToast(`Não foi possível entrar: ${res.error}`);
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error || !data?.user) {
+        submitBtn.disabled = false;
+        const msg = error?.message?.includes('Invalid login credentials')
+          ? 'E-mail ou senha incorretos.'
+          : error?.message || 'Não foi possível entrar.';
+        showAlert(msg);
+        showToast(msg);
         return;
       }
-      const nextRoute = res.profile.role === 'admin' ? 'admin-dashboard' : 'medium-home';
-      router.navigate(nextRoute, { resetHistory: true });
-      showToast(`Bem-vindo(a), ${res.profile.nome}!`);
+
+      const { data: profile, error: profError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', data.user.id)
+        .single();
+
+      if (profError || !profile) {
+        await supabase.auth.signOut().catch(() => null);
+        store.logout();
+        submitBtn.disabled = false;
+        showAlert('Perfil não encontrado. Procure a direção do TUPTA.');
+        return;
+      }
+
+      // REGRA CRÍTICA (TUPTA-04): Bloqueio imediato de usuário inativo
+      if (profile.status === 'inativo') {
+        await supabase.auth.signOut().catch(() => null);
+        store.logout();
+        submitBtn.disabled = false;
+        const inactiveMsg = 'Seu acesso está temporariamente inativo. Procure a direção do TUPTA.';
+        showAlert(inactiveMsg);
+        showToast(inactiveMsg);
+        return;
+      }
+
+      store.setUserFromProfile(profile);
+      await supabaseService.syncAuthenticatedData();
+      submitBtn.disabled = false;
+
+      if (profile.role === 'admin') {
+        router.navigate('admin-dashboard', { resetHistory: true });
+      } else if (profile.role === 'medium' || profile.role === 'pre_medium') {
+        router.navigate('medium-home', { resetHistory: true });
+      } else {
+        router.navigate('public-area', { resetHistory: true });
+        showToast('Acesso como Consulente direcionado à Área Aberta.');
+        return;
+      }
+
+      showToast(`Bem-vindo(a), ${profile.nome}!`);
       return;
     }
 
-    const perfil = userVal.toLowerCase().includes('admin') ? 'admin' : 'medium';
+    const perfil = email.toLowerCase().includes('admin') ? 'admin' : 'medium';
     store.loginAs(perfil);
     router.navigate(perfil === 'admin' ? 'admin-dashboard' : 'medium-home', { resetHistory: true });
     showToast('Bem-vindo(a) ao TUPTA!');
@@ -126,6 +195,7 @@ export function bindLoginEvents(container) {
 
   container.querySelectorAll('[data-demo-login]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      showAlert('');
       const perfil = btn.dataset.demoLogin;
       store.loginAs(perfil);
       router.navigate(perfil === 'admin' ? 'admin-dashboard' : 'medium-home', { resetHistory: true });
@@ -138,30 +208,35 @@ export function bindLoginEvents(container) {
       bodyHtml: `
         <form id="forgot-form" class="login-form">
           <p style="margin:0;font-size:0.88rem;color:var(--text-secondary)">
-            Informe o e-mail cadastrado para enviarmos o link de redefinição via Supabase Auth.
+            Informe o e-mail cadastrado para enviarmos o link de redefinição de senha.
           </p>
           <div class="input-box">
             <span class="input-icon">${icons.user}</span>
             <input type="email" id="forgot-email" placeholder="seuemail@exemplo.com" required />
           </div>
-          <button type="submit" class="btn-primary btn-primary--centered">Enviar link</button>
+          <button type="submit" class="btn-primary btn-primary--centered">Enviar link de recuperação</button>
         </form>
       `,
       onMount: (root, close) => {
         root.querySelector('#forgot-form')?.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           const email = root.querySelector('#forgot-email').value.trim();
-          const res = await supabaseService.resetPassword(email);
-          close();
-          if (res.ok) {
-            showToast(
-              res.demo
-                ? 'Solicitação registrada (modo demonstração local).'
-                : 'Link de recuperação enviado para o seu e-mail!'
-            );
-          } else {
-            showToast(`Erro ao enviar: ${res.error}`);
+
+          if (isSupabaseConfigured() && supabase) {
+            const { error } = await supabase.auth.resetPasswordForEmail(email, {
+              redirectTo: window.location.origin
+            });
+            close();
+            if (error) {
+              showToast(`Erro ao enviar: ${error.message}`);
+            } else {
+              showToast('Link de recuperação enviado para o seu e-mail!');
+            }
+            return;
           }
+
+          close();
+          showToast('Solicitação registrada (modo demonstração local).');
         });
       }
     });

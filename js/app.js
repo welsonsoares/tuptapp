@@ -1,9 +1,9 @@
 import { store } from './store.js';
 import { router } from './router.js';
-import { isSupabaseConfigured } from './supabase-config.js';
+import { supabase, isSupabaseConfigured } from './supabase-config.js';
 import { supabaseService } from './services/supabase.service.js';
-import { renderAppShell, bindShellEvents } from './components/shell.js';
-import { renderLoginView, bindLoginEvents } from './views/auth.view.js';
+import { renderAppShell, bindShellEvents, openModal, showToast } from './components/shell.js';
+import { renderLoginView, bindLoginEvents, setAuthNotice } from './views/auth.view.js';
 import { renderPublicView, bindPublicEvents } from './views/public.view.js';
 import { renderAdminDashboardView, bindAdminDashboardEvents } from './views/admin-dashboard.view.js';
 import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.view.js';
@@ -26,12 +26,51 @@ import {
 
 const appRoot = document.getElementById('app');
 
+function openPasswordRecoveryModal() {
+  openModal({
+    title: 'Definir Nova Senha',
+    bodyHtml: `
+      <form id="recovery-password-form" class="login-form">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+          Digite sua nova senha de acesso ao TUPTA.
+        </p>
+        <div class="input-box">
+          <input id="new-recovery-pass" type="password" minlength="6" placeholder="Nova senha (mínimo 6 caracteres)" required />
+        </div>
+        <button type="submit" class="btn-primary btn-primary--centered">Salvar Nova Senha</button>
+      </form>
+    `,
+    onMount: (root, close) => {
+      root.querySelector('#recovery-password-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = root.querySelector('#new-recovery-pass').value;
+        const { error } = await supabase.auth.updateUser({ password });
+        close();
+        if (error) {
+          showToast(`Erro ao atualizar senha: ${error.message}`);
+        } else {
+          showToast('Senha atualizada com sucesso!');
+        }
+      });
+    }
+  });
+}
+
 function renderScreen(route) {
   cleanupApostilaProtection();
 
   if (route === 'public-area') {
     appRoot.innerHTML = renderPublicView();
     bindPublicEvents(appRoot);
+    return;
+  }
+
+  // REGRA CRÍTICA (TUPTA-04): Usuário inativo nunca entra em rota restrita
+  if (store.state.user && store.state.user.status === 'inativo') {
+    store.signOutSupabase();
+    setAuthNotice('Seu acesso está temporariamente inativo. Procure a direção do TUPTA.');
+    appRoot.innerHTML = renderLoginView();
+    bindLoginEvents(appRoot);
     return;
   }
 
@@ -115,17 +154,34 @@ function renderScreen(route) {
 }
 
 async function bootstrap() {
-  if (isSupabaseConfigured()) {
+  if (isSupabaseConfigured() && supabase) {
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        openPasswordRecoveryModal();
+      } else if (event === 'SIGNED_OUT') {
+        store.logout();
+      }
+    });
+
     try {
-      const profile = await supabaseService.initSession();
-      if (!profile) {
+      const sessionRes = await store.loadSessionFromSupabase();
+      if (sessionRes.status === 'authenticated') {
+        await supabaseService.syncAuthenticatedData();
+      } else {
+        if (sessionRes.status === 'inactive') {
+          setAuthNotice(sessionRes.message);
+        }
         await supabaseService.syncPublicData();
       }
     } catch (err) {
       console.warn('Erro ao inicializar sessão Supabase:', err);
     }
   }
+
   router.init(renderScreen);
+  if (isSupabaseConfigured() && !store.state.user && window.location.hash.includes('type=recovery')) {
+    openPasswordRecoveryModal();
+  }
 }
 
 bootstrap();

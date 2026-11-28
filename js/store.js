@@ -1,3 +1,5 @@
+import { supabase, isSupabaseConfigured } from './supabase-config.js';
+
 const STORAGE_KEY = 'tupta_app_demo_v2';
 
 const initialSeed = {
@@ -500,6 +502,49 @@ export const store = {
   logout() {
     this.state.user = null;
     this.save();
+  },
+
+  async loadSessionFromSupabase() {
+    if (!isSupabaseConfigured() || !supabase) return { status: 'demo' };
+
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data?.session?.user) {
+      if (this.state.user) {
+        this.logout();
+      }
+      return { status: 'unauthenticated' };
+    }
+
+    const { data: profile, error: profError } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', data.session.user.id)
+      .single();
+
+    if (profError || !profile) {
+      await supabase.auth.signOut().catch(() => null);
+      this.logout();
+      return { status: 'missing_profile' };
+    }
+
+    if (profile.status === 'inativo') {
+      await supabase.auth.signOut().catch(() => null);
+      this.logout();
+      return {
+        status: 'inactive',
+        message: 'Seu acesso está temporariamente inativo. Procure a direção do TUPTA.'
+      };
+    }
+
+    this.setUserFromProfile(profile);
+    return { status: 'authenticated', profile };
+  },
+
+  async signOutSupabase() {
+    if (isSupabaseConfigured() && supabase) {
+      await supabase.auth.signOut().catch(() => null);
+    }
+    this.logout();
   },
 
   isActiveUser() {
