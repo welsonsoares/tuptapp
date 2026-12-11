@@ -1,190 +1,313 @@
-import { SupabaseService } from '../services/supabase.service.js';
+import { icons } from '../utils/icons.js';
+import { escapeHtml, formatBRL, formatCompetencia, formatDateBR, shiftCompetencia } from '../utils/format.js';
+import { store } from '../store.js';
+import { supabaseService } from '../services/supabase.service.js';
+import { openModal, showToast } from '../components/shell.js';
+import { router } from '../router.js';
 
-export class FeeDetailsView {
-  constructor(container, currentUser) {
-    this.container = container;
-    this.currentUser = currentUser;
-    this.mensalidades = [];
-    this.filtroStatus = 'em_analise'; // Foca na fila pendente por padrão
-  }
-
-  async render() {
-    this.container.innerHTML = `<div class="loading">Carregando fila de comprovantes...</div>`;
-    await this.carregarDados();
-  }
-
-  async carregarDados() {
-    try {
-      const isAdmin = this.currentUser?.role === 'admin' || this.currentUser?.is_admin === true;
-      this.mensalidades = await SupabaseService.getMensalidades({
-        isAdmin,
-        userId: this.currentUser?.id
-      });
-      this.renderLista();
-    } catch (err) {
-      this.container.innerHTML = `<div class="alert alert-danger">Erro ao carregar mensalidades: ${err.message}</div>`;
+async function copyPixKey(pixKey) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(pixKey);
+      return true;
     }
+  } catch {
+    // fallback
   }
+  const input = document.createElement('input');
+  input.value = pixKey;
+  document.body.appendChild(input);
+  input.select();
+  const ok = document.execCommand('copy');
+  input.remove();
+  return ok;
+}
 
-  getItensFiltrados() {
-    if (this.filtroStatus === 'todos') return this.mensalidades;
-    if (this.filtroStatus === 'em_analise') {
-      return this.mensalidades.filter(
-        (m) => m.status === 'em_analise' || m.status === 'aguardando_validacao'
-      );
-    }
-    return this.mensalidades.filter((m) => m.status === this.filtroStatus);
-  }
+export function renderFeeDetailsView() {
+  const { selectedCompetencia, mensalidades, user } = store.state;
+  const isAdmin = user?.perfil === 'admin';
+  const fee = mensalidades[selectedCompetencia] || {
+    competencia: selectedCompetencia,
+    vencimentoDia: 10,
+    valorTotal: 100,
+    valorPago: 0,
+    status: 'pendente',
+    observacoes: 'Mensalidade aberta para esta competência.',
+    pagamentos: []
+  };
 
-  renderLista() {
-    const itens = this.getItensFiltrados();
-    const totalFila = this.mensalidades.filter(
-      (m) => m.status === 'em_analise' || m.status === 'aguardando_validacao'
-    ).length;
+  const restante = Math.max(0, fee.valorTotal - fee.valorPago);
+  const pct = fee.valorTotal > 0 ? Math.min(100, Math.round((fee.valorPago / fee.valorTotal) * 100)) : 0;
+  const isPaid = restante === 0;
 
-    this.container.innerHTML = `
-      <section class="fee-details-admin">
-        <div class="toolbar">
-          <h3>Validação de Comprovantes Pix</h3>
-          <div class="filters">
-            <button data-filter="em_analise" class="btn-filter ${this.filtroStatus === 'em_analise' ? 'active' : ''}">
-              Aguardando Validação (${totalFila})
-            </button>
-            <button data-filter="pago" class="btn-filter ${this.filtroStatus === 'pago' ? 'active' : ''}">
-              Aprovados
-            </button>
-            <button data-filter="rejeitado" class="btn-filter ${this.filtroStatus === 'rejeitado' ? 'active' : ''}">
-              Rejeitados
-            </button>
-            <button data-filter="todos" class="btn-filter ${this.filtroStatus === 'todos' ? 'active' : ''}">
-              Todos (${this.mensalidades.length})
-            </button>
+  return `
+    <div class="page-pad">
+      <h1 class="screen-heading">
+        <span style="color:var(--brand-brown);display:inline-flex">${icons.card}</span>
+        <span>Detalhes da Mensalidade</span>
+      </h1>
+
+      <div class="two-col-desktop">
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div class="card">
+            <div class="month-pill-row">
+              <div class="month-nav-inline">
+                <button type="button" class="month-arrow-btn" id="fee-prev-month" aria-label="Mês anterior">
+                  ${icons.chevronLeft}
+                </button>
+                <span>${formatCompetencia(selectedCompetencia)}</span>
+                <button type="button" class="month-arrow-btn" id="fee-next-month" aria-label="Próximo mês">
+                  ${icons.chevronRight}
+                </button>
+              </div>
+              <span class="badge ${isPaid ? 'badge--pago' : 'badge--pendente'}">
+                ${isPaid ? icons.check : icons.clock}
+                ${isPaid ? 'Quitado' : 'Pendente'}
+              </span>
+            </div>
+
+            <div class="fee-total-block">
+              <span>Valor total</span>
+              <strong>${formatBRL(fee.valorTotal)}</strong>
+            </div>
+
+            <div class="fee-breakdown-row" style="margin-top:8px">
+              <span>Valor pago</span>
+              <span class="val-paid">${formatBRL(fee.valorPago)}</span>
+            </div>
+
+            <div class="fee-breakdown-row">
+              <span>Valor restante</span>
+              <span class="val-rest">${formatBRL(restante)}</span>
+            </div>
+
+            <div style="margin-top:10px">
+              <div class="progress-track">
+                <div class="progress-fill ${isPaid ? 'progress-fill--done' : ''}" style="width:${pct}%"></div>
+              </div>
+              <div class="progress-caption">${pct}% quitado</div>
+            </div>
           </div>
+
+          <button type="button" class="btn-primary btn-primary--centered" id="btn-register-payment" ${isPaid ? 'disabled style="opacity:0.6;cursor:not-allowed"' : ''}>
+            <span>${isPaid ? 'Mensalidade Quitada' : 'Registrar Pagamento / Enviar Pix'}</span>
+          </button>
         </div>
 
-        ${itens.length === 0 ? `<p class="empty-state">Nenhum registro encontrado para este filtro.</p>` : `
-          <div class="table-responsive">
-            <table class="table-mensalidades">
-              <thead>
-                <tr>
-                  <th>Médium</th>
-                  <th>Referência</th>
-                  <th>Valor</th>
-                  <th>Status</th>
-                  <th>Comprovante</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itens.map((item) => this.renderLinha(item)).join('')}
-              </tbody>
-            </table>
+        <div style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <h2 class="section-title">
+              <span class="section-title-left">${icons.note} Observações</span>
+            </h2>
+            <div class="obs-box">${escapeHtml(fee.observacoes)}</div>
           </div>
-        `}
-      </section>
-    `;
 
-    this.bindEvents();
-  }
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <h2 class="section-title">
+              <span class="section-title-left">${icons.clock} Histórico de Pagamentos</span>
+            </h2>
+            ${
+              fee.pagamentos.length > 0
+                ? fee.pagamentos
+                    .map((p) => {
+                      const st = p.status_validacao || 'validado';
+                      const badgeCls =
+                        st === 'validado'
+                          ? 'badge--pago'
+                          : st === 'rejeitado'
+                          ? 'badge--atrasado'
+                          : 'badge--pendente';
+                      const badgeLabel =
+                        st === 'validado'
+                          ? 'Validado'
+                          : st === 'rejeitado'
+                          ? 'Recusado'
+                          : 'Aguardando validação';
+                      return `
+              <div class="payment-item" style="flex-direction:column;align-items:stretch">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div>
+                    <div class="payment-item-title">${formatDateBR(p.data)} – ${formatBRL(p.valor)}</div>
+                    <div class="payment-item-sub">${escapeHtml(p.descricao)} · ${escapeHtml(p.forma)}</div>
+                    ${p.comprovante_nome ? `<div class="payment-item-sub">Comprovante: ${escapeHtml(p.comprovante_nome)}</div>` : ''}
+                  </div>
+                  <span class="badge ${badgeCls}">${badgeLabel}</span>
+                </div>
+                ${
+                  isAdmin && st === 'pendente'
+                    ? `<div style="display:flex;gap:8px;margin-top:8px">
+                        <button type="button" class="btn-chip btn-chip--success" data-validate-pay="${escapeHtml(p.id)}:validado">Validar</button>
+                        <button type="button" class="btn-chip btn-chip--danger" data-validate-pay="${escapeHtml(p.id)}:rejeitado">Recusar</button>
+                      </div>`
+                    : ''
+                }
+              </div>
+            `;
+                    })
+                    .join('')
+                : `<div class="card-soft" style="font-size:0.86rem;color:var(--text-secondary)">Nenhum pagamento registrado neste mês.</div>`
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
 
-  renderLinha(item) {
-    const nomeMedium = item.membro?.nome_completo || item.membro?.nome_religioso || 'Médium não identificado';
-    const valorFormatado = (Number(item.valor) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const aguardando = item.status === 'em_analise' || item.status === 'aguardando_validacao';
+export function bindFeeDetailsEvents(container) {
+  container.querySelector('#fee-prev-month')?.addEventListener('click', () => {
+    store.state.selectedCompetencia = shiftCompetencia(store.state.selectedCompetencia, -1);
+    store.save();
+    router.render();
+  });
 
-    return `
-      <tr data-id="${item.id}">
-        <td>
-          <strong>${nomeMedium}</strong>
-          ${item.membro?.barco ? `<br><small>Barco: ${item.membro.barco}</small>` : ''}
-        </td>
-        <td>${item.mes_referencia || '-'}</td>
-        <td>${valorFormatado}</td>
-        <td><span class="status-badge status-${item.status}">${item.status.replace('_', ' ')}</span></td>
-        <td>
-          ${item.comprovante_path
-        ? `<button class="btn-ver-comprovante" data-path="${item.comprovante_path}">Ver Anexo</button>`
-        : `<span class="text-muted">Sem anexo</span>`
+  container.querySelector('#fee-next-month')?.addEventListener('click', () => {
+    store.state.selectedCompetencia = shiftCompetencia(store.state.selectedCompetencia, 1);
+    store.save();
+    router.render();
+  });
+
+  container.querySelectorAll('[data-validate-pay]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const [payId, status] = btn.dataset.validatePay.split(':');
+      const res = await supabaseService.validatePayment(store.state.selectedCompetencia, payId, status);
+      if (!res.ok) {
+        showToast(`Erro: ${res.error}`);
+        return;
       }
-        </td>
-        <td class="actions-cell">
-          ${aguardando ? `
-            <button class="btn-aprovar" data-id="${item.id}">Aprovar</button>
-            <button class="btn-rejeitar" data-id="${item.id}">Rejeitar</button>
-          ` : `
-            <small class="text-muted">${item.observacao_admin || 'Processado'}</small>
-          `}
-        </td>
-      </tr>
-    `;
-  }
-
-  bindEvents() {
-    // Troca de abas de filtro
-    this.container.querySelectorAll('.btn-filter').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        this.filtroStatus = e.currentTarget.dataset.filter;
-        this.renderLista();
-      });
+      router.render();
+      showToast(status === 'validado' ? 'Comprovante validado!' : 'Comprovante recusado.');
     });
+  });
 
-    // Abrir comprovante via Signed URL
-    this.container.querySelectorAll('.btn-ver-comprovante').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        const path = e.currentTarget.dataset.path;
-        e.currentTarget.disabled = true;
-        e.currentTarget.textContent = 'Abrindo...';
-
-        const url = await SupabaseService.getComprovanteSignedUrl(path);
-        e.currentTarget.disabled = false;
-        e.currentTarget.textContent = 'Ver Anexo';
-
-        if (url) {
-          window.open(url, '_blank', 'noopener,noreferrer');
-        } else {
-          alert('Não foi possível gerar o link do comprovante. Verifique a policy do bucket.');
-        }
-      });
-    });
-
-    // Aprovar comprovante
-    this.container.querySelectorAll('.btn-aprovar').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        const id = e.currentTarget.dataset.id;
-        if (!confirm('Confirmar aprovação deste pagamento?')) return;
-
-        await this.processarValidacao(id, 'pago', 'Comprovante validado pelo administrador.');
-      });
-    });
-
-    // Rejeitar comprovante
-    this.container.querySelectorAll('.btn-rejeitar').forEach((btn) => {
-      btn.addEventListener('click', async (e) => {
-        const id = e.currentTarget.dataset.id;
-        const motivo = prompt('Informe o motivo da rejeição (será visível para o médium):');
-        if (motivo === null) return; // Cancelou
-
-        await this.processarValidacao(id, 'rejeitado', motivo || 'Comprovante ilegível ou inválido.');
-      });
-    });
-  }
-
-  async processarValidacao(mensalidadeId, novoStatus, observacao) {
-    try {
-      await SupabaseService.validarComprovante(
-        mensalidadeId,
-        novoStatus,
-        this.currentUser?.id,
-        observacao
-      );
-
-      // Atualiza estado local e re-renderiza
-      await this.carregarDados();
-
-      // Notifica o AdminDashboardView para recalcular os KPIs em tempo real
-      window.dispatchEvent(new CustomEvent('mensalidade:atualizada'));
-    } catch (err) {
-      alert(`Erro ao processar validação: ${err.message}`);
+  container.querySelector('#btn-register-payment')?.addEventListener('click', () => {
+    const comp = store.state.selectedCompetencia;
+    if (!store.state.mensalidades[comp]) {
+      store.state.mensalidades[comp] = {
+        competencia: comp,
+        vencimentoDia: 10,
+        valorTotal: 100,
+        valorPago: 0,
+        status: 'pendente',
+        observacoes: 'Mensalidade aberta.',
+        pagamentos: []
+      };
     }
-  }
+    const currentFee = store.state.mensalidades[comp];
+    const restante = Math.max(0, currentFee.valorTotal - currentFee.valorPago);
+    const { pixKey, pixBeneficiario } = store.state.houseConfig;
+
+    openModal({
+      title: `Registrar Pagamento (${formatCompetencia(comp)})`,
+      bodyHtml: `
+        <form id="payment-form" class="login-form">
+          <div class="pix-box">
+            <div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--text-secondary)">Chave Pix · ${escapeHtml(pixBeneficiario)}</div>
+              <div class="pix-key-code">${escapeHtml(pixKey)}</div>
+            </div>
+            <button type="button" class="btn-chip btn-chip--primary" id="btn-copy-modal-pix">
+              ${icons.copy}
+              <span>Copiar Chave</span>
+            </button>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="pay-value">Valor (restam ${formatBRL(restante)})</label>
+            <div class="input-box">
+              <input id="pay-value" type="number" step="0.01" min="1" max="${restante}" value="${restante}" required />
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="pay-method">Forma de pagamento</label>
+            <div class="input-box">
+              <select id="pay-method">
+                <option value="Pix">Pix</option>
+                <option value="Dinheiro">Dinheiro</option>
+                <option value="Transferência">Transferência</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="pay-receipt-file">Comprovante Pix (Imagem ou PDF)</label>
+            <div class="file-upload-box">
+              <label class="file-upload-label" for="pay-receipt-file">
+                ${icons.upload}
+                <span>Selecionar comprovante</span>
+              </label>
+              <input id="pay-receipt-file" type="file" accept="image/*,application/pdf" class="sr-only" />
+              <div id="pay-file-meta" class="file-upload-meta">Nenhum arquivo selecionado (opcional para registro presencial)</div>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="pay-obs">Observação (opcional)</label>
+            <div class="input-box">
+              <input id="pay-obs" type="text" placeholder="Ex.: Pago via Pix para tesouraria" />
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary btn-primary--centered" id="btn-confirm-pay">Confirmar Pagamento</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#btn-copy-modal-pix')?.addEventListener('click', async () => {
+          const ok = await copyPixKey(pixKey);
+          showToast(ok ? 'Chave Pix copiada!' : `Chave Pix: ${pixKey}`);
+        });
+
+        const fileInput = root.querySelector('#pay-receipt-file');
+        const fileMeta = root.querySelector('#pay-file-meta');
+        let selectedFile = null;
+
+        fileInput?.addEventListener('change', () => {
+          const file = fileInput.files?.[0] || null;
+          if (file && file.size > 5 * 1024 * 1024) {
+            showToast('Arquivo muito grande. Limite de 5 MB.');
+            fileInput.value = '';
+            selectedFile = null;
+            fileMeta.textContent = 'Nenhum arquivo selecionado';
+            return;
+          }
+          selectedFile = file;
+          fileMeta.textContent = file
+            ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
+            : 'Nenhum arquivo selecionado';
+        });
+
+        root.querySelector('#payment-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const val = root.querySelector('#pay-value').value;
+          const method = root.querySelector('#pay-method').value;
+          const obs = root.querySelector('#pay-obs').value;
+          const submitBtn = root.querySelector('#btn-confirm-pay');
+
+          submitBtn.disabled = true;
+          const res = await supabaseService.registerPaymentWithReceipt({
+            competencia: comp,
+            valor: val,
+            forma: method,
+            observacao: obs,
+            file: selectedFile
+          });
+          submitBtn.disabled = false;
+
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
+
+          close();
+          router.render();
+          showToast(
+            selectedFile && store.state.user?.perfil !== 'admin'
+              ? 'Comprovante enviado para validação da Direção!'
+              : 'Pagamento registrado com sucesso!'
+          );
+        });
+      }
+    });
+  });
 }

@@ -1,122 +1,187 @@
-import { supabase, showToast } from './supabase.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderVisitantes } from './views/visitantes.js';
-import { renderMembros } from './views/membros.js';
-import { renderFinanceiro } from './views/financeiro.js';
-import { renderBalancete } from './views/balancete.js';
-import { renderApostilas } from './views/apostilas.js';
-import { renderEscalas } from './views/escalas.js';
+import { store } from './store.js';
+import { router } from './router.js';
+import { supabase, isSupabaseConfigured } from './supabase-config.js';
+import { supabaseService } from './services/supabase.service.js';
+import { renderAppShell, bindShellEvents, openModal, showToast } from './components/shell.js';
+import { renderLoginView, bindLoginEvents, setAuthNotice } from './views/auth.view.js';
+import { renderPublicView, bindPublicEvents } from './views/public.view.js';
+import { renderAdminDashboardView, bindAdminDashboardEvents } from './views/admin-dashboard.view.js';
+import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.view.js';
+import { renderFeeDetailsView, bindFeeDetailsEvents } from './views/fee-details.view.js';
+import { renderCalendarView, bindCalendarEvents } from './views/calendar.view.js';
+import { renderMediunsView, bindMediunsEvents } from './views/mediuns.view.js';
+import {
+  renderApostilaView,
+  bindApostilaEvents,
+  cleanupApostilaProtection
+} from './views/apostila.view.js';
+import {
+  renderComunicadosView,
+  renderProfileView,
+  renderDirecaoView,
+  renderReportsPlaceholderView,
+  renderMenuView,
+  bindSecondaryEvents
+} from './views/secondary.view.js';
 
-const state = {
-  user: null,
-  profile: null,
-  currentView: 'visitantes'
-};
+const appRoot = document.getElementById('app');
 
-const ROUTES = [
-  { id: 'dashboard', label: 'Dashboard', roles: ['admin', 'tesoureiro', 'membro'] },
-  { id: 'visitantes', label: 'Cadastro Visitante / Barco', roles: ['public', 'admin', 'membro'] },
-  { id: 'membros', label: 'Membros & Aprovações', roles: ['admin'] },
-  { id: 'financeiro', label: 'Mensalidades & Pix', roles: ['admin', 'tesoureiro', 'membro'] },
-  { id: 'balancete', label: 'Balancete (TUPTA-20)', roles: ['admin', 'tesoureiro', 'membro'] },
-  { id: 'apostilas', label: 'Biblioteca & Apostilas', roles: ['admin', 'membro'] },
-  { id: 'escalas', label: 'Escalas & Diário', roles: ['admin', 'membro'] }
-];
-
-async function loadSession() {
-  const { data: { session } } = await supabase.auth.getSession();
-  state.user = session?.user || null;
-
-  if (state.user) {
-    const { data: profile } = await supabase
-      .from('membros')
-      .select('*')
-      .eq('user_id', state.user.id)
-      .single();
-    state.profile = profile || { nome: state.user.email, role: 'membro' };
-    if (state.currentView === 'visitantes') state.currentView = 'dashboard';
-  } else {
-    state.profile = { nome: 'Visitante Público', role: 'public' };
-    state.currentView = 'visitantes';
-  }
-  renderShell();
-  await navigate(state.currentView);
-}
-
-function renderShell() {
-  const role = state.profile?.role || 'public';
-  document.getElementById('user-role-tag').textContent = role;
-
-  const nav = document.getElementById('main-nav');
-  nav.innerHTML = ROUTES
-    .filter((r) => r.roles.includes(role))
-    .map((r) => `<button class="nav-btn ${state.currentView === r.id ? 'active' : ''}" data-view="${r.id}">${r.label}</button>`)
-    .join('');
-
-  nav.querySelectorAll('.nav-btn').forEach((btn) => {
-    btn.addEventListener('click', () => navigate(btn.dataset.view));
-  });
-
-  const authBox = document.getElementById('auth-actions');
-  if (state.user) {
-    authBox.innerHTML = `
-      <span style="font-size:0.85rem;margin-right:0.6rem;">${state.profile.nome}</span>
-      <button id="btn-logout" class="nav-btn">Sair</button>
-    `;
-    document.getElementById('btn-logout').onclick = async () => {
-      await supabase.auth.signOut();
-      showToast('Sessão encerrada.');
-      loadSession();
-    };
-  } else {
-    authBox.innerHTML = `<button id="btn-login-modal" class="nav-btn">Acesso Membro / Admin</button>`;
-    document.getElementById('btn-login-modal').onclick = renderLoginBox;
-  }
-}
-
-function renderLoginBox() {
-  const container = document.getElementById('view-container');
-  container.innerHTML = `
-    <div class="card" style="max-width:420px;margin:2rem auto;">
-      <h2>Acesso Restrito — TUPTAPP</h2>
-      <form id="login-form" style="display:flex;flex-direction:column;gap:0.85rem;margin-top:1rem;">
-        <label>E-mail <input type="email" id="login-email" required /></label>
-        <label>Senha <input type="password" id="login-pass" required /></label>
-        <button type="submit" class="btn">Entrar</button>
+function openPasswordRecoveryModal() {
+  openModal({
+    title: 'Definir Nova Senha',
+    bodyHtml: `
+      <form id="recovery-password-form" class="login-form">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+          Digite sua nova senha de acesso ao TUPTA.
+        </p>
+        <div class="input-box">
+          <input id="new-recovery-pass" type="password" minlength="6" placeholder="Nova senha (mínimo 6 caracteres)" required />
+        </div>
+        <button type="submit" class="btn-primary btn-primary--centered">Salvar Nova Senha</button>
       </form>
-    </div>
-  `;
-  document.getElementById('login-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const email = document.getElementById('login-email').value.trim();
-    const password = document.getElementById('login-pass').value;
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return showToast('Erro no login: ' + error.message);
-    showToast('Bem-vindo ao TUPTAPP!');
-    loadSession();
-  };
+    `,
+    onMount: (root, close) => {
+      root.querySelector('#recovery-password-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const password = root.querySelector('#new-recovery-pass').value;
+        const { error } = await supabase.auth.updateUser({ password });
+        close();
+        if (error) {
+          showToast(`Erro ao atualizar senha: ${error.message}`);
+        } else {
+          showToast('Senha atualizada com sucesso!');
+        }
+      });
+    }
+  });
 }
 
-export async function navigate(viewId) {
-  state.currentView = viewId;
-  renderShell();
-  const container = document.getElementById('view-container');
-  container.innerHTML = '<div class="card">Carregando módulo...</div>';
+function renderScreen(route) {
+  cleanupApostilaProtection();
 
-  switch (viewId) {
-    case 'dashboard': return renderDashboard(container, state);
-    case 'visitantes': return renderVisitantes(container, state);
-    case 'membros': return renderMembros(container, state);
-    case 'financeiro': return renderFinanceiro(container, state);
-    case 'balancete': return renderBalancete(container, state);
-    case 'apostilas': return renderApostilas(container, state);
-    case 'escalas': return renderEscalas(container, state);
-    default: return renderVisitantes(container, state);
+  if (route === 'public-area') {
+    appRoot.innerHTML = renderPublicView();
+    bindPublicEvents(appRoot);
+    return;
+  }
+
+  // REGRA CRÍTICA (TUPTA-04): Usuário inativo nunca entra em rota restrita
+  if (store.state.user && store.state.user.status === 'inativo') {
+    store.signOutSupabase();
+    setAuthNotice('Seu acesso está temporariamente inativo. Procure a direção do TUPTA.');
+    appRoot.innerHTML = renderLoginView();
+    bindLoginEvents(appRoot);
+    return;
+  }
+
+  if (!store.state.user || route === 'login') {
+    appRoot.innerHTML = renderLoginView();
+    bindLoginEvents(appRoot);
+    return;
+  }
+
+  let contentHtml = '';
+  let showBack = false;
+  let bindView = null;
+
+  switch (route) {
+    case 'admin-dashboard':
+      contentHtml = renderAdminDashboardView();
+      bindView = bindAdminDashboardEvents;
+      break;
+    case 'medium-home':
+      contentHtml = renderMediumHomeView();
+      bindView = bindMediumHomeEvents;
+      break;
+    case 'fee-details':
+      contentHtml = renderFeeDetailsView();
+      showBack = true;
+      bindView = bindFeeDetailsEvents;
+      break;
+    case 'calendar':
+      contentHtml = renderCalendarView();
+      showBack = true;
+      bindView = bindCalendarEvents;
+      break;
+    case 'mediuns':
+      contentHtml = renderMediunsView();
+      showBack = true;
+      bindView = bindMediunsEvents;
+      break;
+    case 'apostila':
+      contentHtml = renderApostilaView();
+      showBack = true;
+      bindView = bindApostilaEvents;
+      break;
+    case 'comunicados':
+      contentHtml = renderComunicadosView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'direcao':
+      contentHtml = renderDirecaoView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'profile':
+      contentHtml = renderProfileView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'reports':
+      contentHtml = renderReportsPlaceholderView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    case 'menu':
+      contentHtml = renderMenuView();
+      showBack = true;
+      bindView = bindSecondaryEvents;
+      break;
+    default:
+      contentHtml =
+        store.state.user.perfil === 'admin' ? renderAdminDashboardView() : renderMediumHomeView();
+      bindView =
+        store.state.user.perfil === 'admin' ? bindAdminDashboardEvents : bindMediumHomeEvents;
+      break;
+  }
+
+  appRoot.innerHTML = renderAppShell({ route, contentHtml, showBack });
+  bindShellEvents(appRoot);
+  if (typeof bindView === 'function') {
+    bindView(appRoot);
   }
 }
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+async function bootstrap() {
+  if (isSupabaseConfigured() && supabase) {
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        openPasswordRecoveryModal();
+      } else if (event === 'SIGNED_OUT') {
+        store.logout();
+      }
+    });
+
+    try {
+      const sessionRes = await store.loadSessionFromSupabase();
+      if (sessionRes.status === 'authenticated') {
+        await supabaseService.syncAuthenticatedData();
+      } else {
+        if (sessionRes.status === 'inactive') {
+          setAuthNotice(sessionRes.message);
+        }
+        await supabaseService.syncPublicData();
+      }
+    } catch (err) {
+      console.warn('Erro ao inicializar sessão Supabase:', err);
+    }
+  }
+
+  router.init(renderScreen);
+  if (isSupabaseConfigured() && !store.state.user && window.location.hash.includes('type=recovery')) {
+    openPasswordRecoveryModal();
+  }
 }
 
-loadSession();
+bootstrap();
