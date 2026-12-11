@@ -5,6 +5,12 @@ import { router } from '../router.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
 import { openSignatureModal, TERMOS_CATALOG } from '../components/signature-pad.js';
+import {
+  buildBalanceteSeries,
+  renderReceitasDespesasSvg,
+  renderFundoTerrenoSvg,
+  exportBalancetePDF
+} from '../utils/balancete-report.js';
 
 const OBRIGACAO_LABELS = {
   buzios: 'Jogo de Búzios',
@@ -15,6 +21,7 @@ const OBRIGACAO_LABELS = {
 };
 
 let direcaoFilter = 'todos';
+let balancetePeriodo = 'semestral'; // 'mensal' | 'semestral' | 'anual'
 
 export function renderComunicadosView() {
   const isActive = store.isActiveUser();
@@ -32,17 +39,15 @@ export function renderComunicadosView() {
         </h1>
         ${isAdmin ? `<button type="button" class="btn-primary" id="btn-new-comunicado" style="width:auto;min-height:38px;padding:8px 14px;font-size:0.82rem">${icons.plus} Novo Comunicado</button>` : ''}
       </div>
-      ${
-        !isActive
-          ? `<div class="card-soft" style="font-size:0.84rem;color:var(--danger)">Cadastro inativo: comunicados internos da corrente estão ocultos.</div>`
-          : ''
-      }
+      ${!isActive
+      ? `<div class="card-soft" style="font-size:0.84rem;color:var(--danger)">Cadastro inativo: comunicados internos da corrente estão ocultos.</div>`
+      : ''
+    }
       <div class="responsive-cards-grid">
-        ${
-          visibleComunicados.length > 0
-            ? visibleComunicados
-                .map(
-                  (c) => `
+        ${visibleComunicados.length > 0
+      ? visibleComunicados
+        .map(
+          (c) => `
           <div class="card notice-preview">
             <img src="${escapeHtml(c.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(c.titulo)}" class="notice-thumb" />
             <div class="notice-content">
@@ -55,10 +60,10 @@ export function renderComunicadosView() {
             </div>
           </div>
         `
-                )
-                .join('')
-            : `<div class="empty-state-box">Nenhum comunicado disponível.</div>`
-        }
+        )
+        .join('')
+      : `<div class="empty-state-box">Nenhum comunicado disponível.</div>`
+    }
       </div>
     </div>
   `;
@@ -100,11 +105,10 @@ export function renderProfileView() {
             <div class="card-soft" style="font-size:0.86rem;display:flex;flex-direction:column;gap:4px">
               <div><strong>E-mail:</strong> ${escapeHtml(user?.email || '—')}</div>
               <div><strong>Perfil:</strong> ${user?.perfil === 'admin' ? 'Administração / Direção' : escapeHtml(user?.role || 'Médium')}</div>
-              ${
-                user?.orixas_guias?.frente || user?.orixas_guias?.guiaChefe
-                  ? `<div><strong>Orixás / Guia:</strong> ${escapeHtml(user.orixas_guias.frente || '—')} ${user.orixas_guias.guiaChefe ? `· ${escapeHtml(user.orixas_guias.guiaChefe)}` : ''}</div>`
-                  : ''
-              }
+              ${user?.orixas_guias?.frente || user?.orixas_guias?.guiaChefe
+      ? `<div><strong>Orixás / Guia:</strong> ${escapeHtml(user.orixas_guias.frente || '—')} ${user.orixas_guias.guiaChefe ? `· ${escapeHtml(user.orixas_guias.guiaChefe)}` : ''}</div>`
+      : ''
+    }
             </div>
           </div>
 
@@ -118,9 +122,8 @@ export function renderProfileView() {
             <p style="margin:0;font-size:0.8rem;color:var(--text-secondary)">
               Registro confidencial das suas giras, entidades em desenvolvimento, pontos riscados, firmezas e banhos recomendados.
             </p>
-            ${
-              isActive
-                ? `
+            ${isActive
+      ? `
               <form id="diario-entry-form" class="login-form card-soft">
                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
                   <div class="input-group">
@@ -161,12 +164,11 @@ export function renderProfileView() {
               </form>
 
               <div class="list-stack">
-                ${
-                  (store.state.diarioEntries || []).filter((d) => d.medium_id === user?.uid).length > 0
-                    ? (store.state.diarioEntries || [])
-                        .filter((d) => d.medium_id === user?.uid)
-                        .map(
-                          (d) => `
+                ${(store.state.diarioEntries || []).filter((d) => d.medium_id === user?.uid).length > 0
+        ? (store.state.diarioEntries || [])
+          .filter((d) => d.medium_id === user?.uid)
+          .map(
+            (d) => `
                       <div class="card-soft" style="display:flex;flex-direction:column;gap:6px">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                           <div>
@@ -179,14 +181,14 @@ export function renderProfileView() {
                         ${d.firmezas ? `<div style="font-size:0.78rem;color:var(--brand-brown)"><strong>Firmeza/Banho:</strong> ${escapeHtml(d.firmezas)}</div>` : ''}
                       </div>
                     `
-                        )
-                        .join('')
-                    : `<div class="empty-state-box">Nenhuma anotação espiritual registrada ainda.</div>`
-                }
+          )
+          .join('')
+        : `<div class="empty-state-box">Nenhuma anotação espiritual registrada ainda.</div>`
+      }
               </div>
             `
-                : `<div class="empty-state-box">Diário indisponível enquanto o cadastro estiver inativo.</div>`
-            }
+      : `<div class="empty-state-box">Diário indisponível enquanto o cadastro estiver inativo.</div>`
+    }
           </div>
         </div>
 
@@ -195,14 +197,13 @@ export function renderProfileView() {
             <h2 class="section-title">
               <span class="section-title-left">${icons.sparkles} Minhas Obrigações Espirituais</span>
             </h2>
-            ${
-              !isActive
-                ? `<div class="empty-state-box">Consulta bloqueada enquanto o cadastro estiver inativo. Histórico preservado no banco.</div>`
-                : myObrigacoes.length > 0
-                ? `<div class="list-stack">
+            ${!isActive
+      ? `<div class="empty-state-box">Consulta bloqueada enquanto o cadastro estiver inativo. Histórico preservado no banco.</div>`
+      : myObrigacoes.length > 0
+        ? `<div class="list-stack">
                     ${myObrigacoes
-                      .map(
-                        (o) => `
+          .map(
+            (o) => `
                       <div class="card-soft">
                         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
                           <strong>${escapeHtml(OBRIGACAO_LABELS[o.tipo] || o.tipo)}</strong>
@@ -211,26 +212,25 @@ export function renderProfileView() {
                         ${o.observacoes ? `<p style="margin:6px 0 0;font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(o.observacoes)}</p>` : ''}
                       </div>
                     `
-                      )
-                      .join('')}
+          )
+          .join('')}
                   </div>`
-                : `<div class="empty-state-box">Nenhuma obrigação registrada ainda pela Direção.</div>`
-            }
+        : `<div class="empty-state-box">Nenhuma obrigação registrada ainda pela Direção.</div>`
+    }
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <h2 class="section-title">
               <span class="section-title-left">${icons.shield} Termos de Aceite &amp; Assinaturas</span>
             </h2>
-            ${
-              !isActive
-                ? `<div class="empty-state-box">Disponível apenas para cadastros ativos.</div>`
-                : `
+            ${!isActive
+      ? `<div class="empty-state-box">Disponível apenas para cadastros ativos.</div>`
+      : `
               <div class="list-stack">
                 ${Object.entries(TERMOS_CATALOG)
-                  .map(([key, info]) => {
-                    const signed = myTermos.find((t) => t.tipo_termo === key);
-                    return `
+        .map(([key, info]) => {
+          const signed = myTermos.find((t) => t.tipo_termo === key);
+          return `
                     <div class="row-item" style="flex-wrap:wrap">
                       <div>
                         <div style="font-weight:800;font-size:0.88rem">${escapeHtml(info.titulo)}</div>
@@ -238,18 +238,17 @@ export function renderProfileView() {
                           ${signed ? `Assinado em ${formatDateBR(signed.assinado_em)}` : 'Pendente de assinatura digital'}
                         </div>
                       </div>
-                      ${
-                        signed
-                          ? `<span class="badge badge--pago">${icons.check} Assinado</span>`
-                          : `<button type="button" class="btn-chip btn-chip--primary" data-sign-term="${key}">Assinar Agora</button>`
-                      }
+                      ${signed
+              ? `<span class="badge badge--pago">${icons.check} Assinado</span>`
+              : `<button type="button" class="btn-chip btn-chip--primary" data-sign-term="${key}">Assinar Agora</button>`
+            }
                     </div>
                   `;
-                  })
-                  .join('')}
+        })
+        .join('')}
               </div>
             `
-            }
+    }
           </div>
         </div>
       </div>
@@ -334,11 +333,10 @@ export function renderDirecaoView() {
           </div>
 
           <div class="list-stack">
-            ${
-              msgs.length > 0
-                ? msgs
-                    .map(
-                      (m) => `
+            ${msgs.length > 0
+      ? msgs
+        .map(
+          (m) => `
                 <div class="message-thread-card">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                     <strong style="font-size:0.94rem">${escapeHtml(m.assunto)}</strong>
@@ -350,23 +348,22 @@ export function renderDirecaoView() {
                     ${isAdmin ? `De: ${escapeHtml(m.remetente_nome || 'Médium')} · ` : ''}${formatDateBR(m.created_at)}
                   </div>
                   <p style="margin:0;font-size:0.86rem;line-height:1.45;color:var(--text-primary)">${escapeHtml(m.mensagem)}</p>
-                  ${
-                    m.resposta_direcao
-                      ? `<div class="message-reply-box">
+                  ${m.resposta_direcao
+              ? `<div class="message-reply-box">
                           <strong>Resposta da Direção:</strong> ${escapeHtml(m.resposta_direcao)}
                         </div>`
-                      : isAdmin
-                      ? `<div>
+              : isAdmin
+                ? `<div>
                           <button type="button" class="btn-chip btn-chip--primary" data-reply-msg="${escapeHtml(m.id)}">Responder</button>
                         </div>`
-                      : `<div style="font-size:0.78rem;color:var(--text-muted)">Aguardando retorno da Direção.</div>`
-                  }
+                : `<div style="font-size:0.78rem;color:var(--text-muted)">Aguardando retorno da Direção.</div>`
+            }
                 </div>
               `
-                    )
-                    .join('')
-                : `<div class="empty-state-box">Nenhuma mensagem registrada neste filtro.</div>`
-            }
+        )
+        .join('')
+      : `<div class="empty-state-box">Nenhuma mensagem registrada neste filtro.</div>`
+    }
           </div>
         </div>
       </div>
@@ -376,8 +373,10 @@ export function renderDirecaoView() {
 
 export function renderReportsPlaceholderView() {
   const { adminStats, fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
-  const totalEntradas = fluxoCaixa.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
-  const totalSaidas = fluxoCaixa.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const { filtered, series } = buildBalanceteSeries(fluxoCaixa, balancetePeriodo);
+
+  const totalEntradas = filtered.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const totalSaidas = filtered.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
   const saldoCaixa = totalEntradas - totalSaidas;
   const totalTerreno = store.getFundoTerrenoTotal();
   const pctTerreno = Math.min(100, Math.round((totalTerreno / fundoTerrenoMeta) * 100));
@@ -387,12 +386,19 @@ export function renderReportsPlaceholderView() {
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
         <h1 class="screen-heading" style="margin:0">
           <span style="color:var(--brand-brown);display:inline-flex">${icons.chart}</span>
-          <span>Fluxo de Caixa &amp; Fundo Pró-Terreno</span>
+          <span>Balancete &amp; Fundo Pró-Terreno</span>
         </h1>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn-chip" id="btn-export-balancete-csv">${icons.download} Exportar CSV</button>
+          <button type="button" class="btn-chip" id="btn-export-balancete-csv">${icons.download} CSV</button>
+          <button type="button" class="btn-chip" id="btn-export-balancete-pdf">${icons.note} Exportar PDF</button>
           <button type="button" class="btn-chip btn-chip--primary" id="btn-new-caixa-entry">${icons.plus} Lançar Movimento</button>
         </div>
+      </div>
+
+      <div class="filter-tabs" role="tablist" aria-label="Período do Balancete">
+        <button type="button" class="filter-tab ${balancetePeriodo === 'mensal' ? 'is-active' : ''}" data-balancete-period="mensal">Mensal</button>
+        <button type="button" class="filter-tab ${balancetePeriodo === 'semestral' ? 'is-active' : ''}" data-balancete-period="semestral">Semestral</button>
+        <button type="button" class="filter-tab ${balancetePeriodo === 'anual' ? 'is-active' : ''}" data-balancete-period="anual">Anual</button>
       </div>
 
       <div class="kpi-grid">
@@ -401,21 +407,21 @@ export function renderReportsPlaceholderView() {
             <span class="kpi-icon kpi-icon--green">${icons.check}</span>
             <span class="kpi-value kpi-value--money">${formatBRL(totalEntradas)}</span>
           </div>
-          <span class="kpi-label">Total Entradas</span>
+          <span class="kpi-label">Receitas (${balancetePeriodo})</span>
         </div>
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-icon kpi-icon--red">${icons.clock}</span>
             <span class="kpi-value kpi-value--money">${formatBRL(totalSaidas)}</span>
           </div>
-          <span class="kpi-label">Total Saídas</span>
+          <span class="kpi-label">Despesas (${balancetePeriodo})</span>
         </div>
         <div class="kpi-card">
           <div class="kpi-top">
             <span class="kpi-icon kpi-icon--gold">${icons.wallet}</span>
             <span class="kpi-value kpi-value--money">${formatBRL(saldoCaixa)}</span>
           </div>
-          <span class="kpi-label">Saldo em Caixa</span>
+          <span class="kpi-label">Saldo do Período</span>
         </div>
         <div class="kpi-card">
           <div class="kpi-top">
@@ -426,24 +432,32 @@ export function renderReportsPlaceholderView() {
         </div>
       </div>
 
-      <div class="card" style="display:flex;flex-direction:column;gap:8px">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-          <strong style="color:var(--brand-brown-dark)">Fundo Pró-Terreno T.U.P.T.A. (Doações &amp; Eventos)</strong>
-          <span class="badge badge--pago">${formatBRL(totalTerreno)} / ${formatBRL(fundoTerrenoMeta)} (${pctTerreno}%)</span>
+      <div class="two-col-desktop">
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <strong style="color:var(--brand-brown-dark);font-size:0.95rem">Comparativo Receitas x Despesas</strong>
+          ${renderReceitasDespesasSvg(series)}
         </div>
-        <div class="progress-track">
-          <div class="progress-fill progress-fill--done" style="width:${pctTerreno}%"></div>
+
+        <div class="card" style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+            <strong style="color:var(--brand-brown-dark);font-size:0.95rem">Evolução Fundo Pró-Terreno</strong>
+            <span class="badge badge--pago">${formatBRL(totalTerreno)} (${pctTerreno}%)</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill progress-fill--done" style="width:${pctTerreno}%"></div>
+          </div>
+          ${renderFundoTerrenoSvg(series, fundoTerrenoMeta)}
         </div>
       </div>
 
       <div class="card" style="display:flex;flex-direction:column;gap:10px">
-        <strong style="font-size:0.95rem">Movimentações Recentes do Caixa</strong>
+        <strong style="font-size:0.95rem">Movimentações do Período (${filtered.length})</strong>
         <div class="list-stack">
-          ${
-            fluxoCaixa.length > 0
-              ? fluxoCaixa
-                  .map(
-                    (cx) => `
+          ${filtered.length > 0
+      ? [...filtered]
+        .reverse()
+        .map(
+          (cx) => `
               <div class="payment-item">
                 <div>
                   <div class="payment-item-title">${escapeHtml(cx.descricao)}</div>
@@ -457,10 +471,10 @@ export function renderReportsPlaceholderView() {
                 </strong>
               </div>
             `
-                  )
-                  .join('')
-              : `<div class="empty-state-box">Nenhum lançamento registrado.</div>`
-          }
+        )
+        .join('')
+      : `<div class="empty-state-box">Nenhum lançamento registrado neste período.</div>`
+    }
         </div>
       </div>
     </div>
@@ -483,9 +497,8 @@ export function renderMenuView() {
           <strong>Início</strong>
           <span>${icons.arrowRight}</span>
         </button>
-        ${
-          isAdmin
-            ? `
+        ${isAdmin
+      ? `
           <button type="button" class="row-item" data-go="mediuns">
             <strong>Médiuns, Obrigações e Barcos</strong>
             <span>${icons.arrowRight}</span>
@@ -495,18 +508,17 @@ export function renderMenuView() {
             <span>${icons.arrowRight}</span>
           </button>
         `
-            : ''
-        }
-        ${
-          isActive
-            ? `
+      : ''
+    }
+        ${isActive
+      ? `
           <button type="button" class="row-item" data-go="apostila">
             <strong>Apostila Digital Protegida</strong>
             <span>${icons.arrowRight}</span>
           </button>
         `
-            : ''
-        }
+      : ''
+    }
         <button type="button" class="row-item" data-go="calendar">
           <strong>Calendário da Casa</strong>
           <span>${icons.arrowRight}</span>
@@ -538,7 +550,6 @@ export function renderMenuView() {
 }
 
 export function bindSecondaryEvents(container) {
-
   container.querySelectorAll('[data-share-wa]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const com = store.state.comunicados.find((item) => item.id === btn.dataset.shareWa);
@@ -644,6 +655,13 @@ export function bindSecondaryEvents(container) {
     showToast('Notificações Push ativadas neste dispositivo!');
   });
 
+  container.querySelectorAll('[data-balancete-period]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      balancetePeriodo = btn.dataset.balancetePeriod;
+      router.render();
+    });
+  });
+
   container.querySelector('#btn-export-balancete-csv')?.addEventListener('click', () => {
     const rows = [['Data', 'Tipo', 'Categoria', 'Descricao', 'Valor', 'Fundo_Terreno']];
     (store.state.fluxoCaixa || []).forEach((c) => {
@@ -658,6 +676,21 @@ export function bindSecondaryEvents(container) {
     a.click();
     URL.revokeObjectURL(url);
     showToast('Balancete CSV exportado!');
+  });
+
+  container.querySelector('#btn-export-balancete-pdf')?.addEventListener('click', () => {
+    const { fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
+    const { filtered, series } = buildBalanceteSeries(fluxoCaixa, balancetePeriodo);
+    const ok = exportBalancetePDF({
+      periodo: balancetePeriodo,
+      filtered,
+      series,
+      totalTerrenoGeral: store.getFundoTerrenoTotal(),
+      fundoTerrenoMeta
+    });
+    if (!ok) {
+      showToast('Permita pop-ups no navegador para gerar o PDF do Balancete.');
+    }
   });
 
   container.querySelector('#btn-new-caixa-entry')?.addEventListener('click', () => {

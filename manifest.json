@@ -1,22 +1,21 @@
 {
-  "name": "TUPTA — Tenda de Umbanda Pai Tomé das Almas",
-  "short_name": "TUPTA",
-  "description": "Aplicativo oficial da Tenda de Umbanda Pai Tomé das Almas",
-  "id": "./index.html",
-  "start_url": "./index.html",
-  "scope": "./",
+  "name": "TUPTAPP — Gestão e Comunidade",
+  "short_name": "TUPTAPP",
+  "start_url": "/index.html",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#FBF7F0",
-  "theme_color": "#6B3F1D",
-  "lang": "pt-BR",
-  "categories": ["lifestyle", "social"],
+  "background_color": "#0f172a",
+  "theme_color": "#1e3a8a",
+  "description": "Sistema integrado de gestão de membros, obrigações, balancete e biblioteca.",
   "icons": [
     {
-      "src": "./assets/logo-tupta.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }
