@@ -740,7 +740,23 @@ DROP POLICY IF EXISTS "apostilas_pdf_medium_read" ON storage.objects;
 CREATE POLICY "apostilas_pdf_medium_read"
   ON storage.objects FOR SELECT
   TO authenticated
-  USING (bucket_id = 'apostilas-pdf' AND public.is_active_member());
+  USING (
+    bucket_id = 'apostilas-pdf'
+    AND (
+      public.is_admin()
+      OR (
+        public.is_active_member()
+        AND EXISTS (
+          SELECT 1
+          FROM public.apostilas_pdf ap
+          JOIN public.apostilas_liberacoes al ON al.apostila_id = ap.id
+          WHERE ap.arquivo_path = storage.objects.name
+            AND ap.ativo = true
+            AND al.medium_id = auth.uid()
+        )
+      )
+    )
+  );
 
 CREATE TABLE IF NOT EXISTS public.apostilas_pdf (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

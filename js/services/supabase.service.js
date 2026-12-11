@@ -543,11 +543,28 @@ export const supabaseService = {
           .update({ role: 'medium', status: 'ativo', funcao_casa: 'Médium em Desenvolvimento' })
           .eq('id', part.profile_id);
         if (error) return { ok: false, error: error.message };
+
+        await client
+          .from('barco_participantes')
+          .update({ confirmado: true })
+          .eq('id', participanteId);
       }
     } else {
       const pre = part.pre_cadastro_id
         ? store.state.preCadastros.find((p) => p.id === part.pre_cadastro_id)
         : null;
+      if (client) {
+        await client
+          .from('barco_participantes')
+          .update({ confirmado: true })
+          .eq('id', participanteId);
+        if (part.pre_cadastro_id) {
+          await client
+            .from('pre_cadastros_consulentes')
+            .update({ status: 'em_barco' })
+            .eq('id', part.pre_cadastro_id);
+        }
+      }
       const newMed = {
         id: `med-${Date.now()}`,
         nome: part.nome,
@@ -561,7 +578,8 @@ export const supabaseService = {
         orixas_guias: {},
         diario_espiritual: '',
         valorPadrao: 100,
-        vencimentoDia: 10
+        vencimentoDia: 10,
+        pendingAuthInvite: Boolean(client)
       };
       store.state.mediums.unshift(newMed);
       part.profile_id = newMed.id;
@@ -570,7 +588,7 @@ export const supabaseService = {
     part.confirmado = true;
     store.recomputeAdminStats();
     store.save();
-    return { ok: true };
+    return { ok: true, pendingAuthInvite: Boolean(client && String(part.profile_id).startsWith('med-')) };
   },
 
   async toggleApostilaLiberacao(mediumId, apostilaId, liberar) {
@@ -719,9 +737,26 @@ export const supabaseService = {
     return { ok: true, record };
   },
 
-  async registerPaymentWithReceipt({ competencia, valor, forma, observacao, file }) {
+  async getPixReceiptPreviewUrl(comprovanteUrl) {
+    if (!comprovanteUrl) return '';
+    if (comprovanteUrl.startsWith('blob:') || comprovanteUrl.startsWith('data:') || comprovanteUrl.startsWith('http')) {
+      return comprovanteUrl;
+    }
+    const client = getSupabaseClient();
+    if (!client) return '';
+    const { data } = await client.storage
+      .from('comprovantes-pix')
+      .createSignedUrl(comprovanteUrl, 300);
+    return data?.signedUrl || '';
+  },
+
+  async registerPaymentWithReceipt({ competencia, valor, forma, observacao, file, targetMediumId = '' }) {
     const user = store.state.user;
     if (!user) return { ok: false, error: 'Usuário não autenticado.' };
+
+    const isAdmin = user.perfil === 'admin';
+    const effectiveMediumId = isAdmin && targetMediumId ? targetMediumId : user.uid;
+    const targetMed = store.state.mediums.find((m) => m.id === effectiveMediumId);
 
     let comprovanteUrl = '';
     let comprovanteNome = file?.name || '';
@@ -729,7 +764,7 @@ export const supabaseService = {
 
     if (client && file) {
       const ext = (file.name.split('.').pop() || 'png').toLowerCase();
-      const filePath = `${user.uid}/${competencia}-${Date.now()}.${ext}`;
+      const filePath = `${effectiveMediumId}/${competencia}-${Date.now()}.${ext}`;
       const { error: upError } = await client.storage
         .from('comprovantes-pix')
         .upload(filePath, file, { contentType: file.type || 'application/octet-stream', upsert: false });
@@ -740,16 +775,25 @@ export const supabaseService = {
     }
 
     if (client) {
-      let mensalidadeId = store.state.mensalidades[competencia]?.id;
+      let mensalidadeId = null;
+      if (!isAdmin) {
+        mensalidadeId = store.state.mensalidades[competencia]?.id || null;
+      } else if (Array.isArray(store.state.adminMensalidadesList)) {
+        const existingRow = store.state.adminMensalidadesList.find(
+          (r) => r.medium_id === effectiveMediumId && r.competencia === competencia
+        );
+        mensalidadeId = existingRow?.id || null;
+      }
+
       if (!mensalidadeId) {
         const { data: createdMens, error: mensErr } = await client
           .from('mensalidades')
           .upsert(
             {
-              medium_id: user.uid,
+              medium_id: effectiveMediumId,
               competencia,
-              vencimento_dia: user.vencimento_dia || 10,
-              valor_total: user.valor_mensalidade || 100
+              vencimento_dia: targetMed?.vencimentoDia || user.vencimento_dia || 10,
+              valor_total: targetMed?.valorPadrao || user.valor_mensalidade || 100
             },
             { onConflict: 'medium_id,competencia' }
           )
@@ -759,10 +803,9 @@ export const supabaseService = {
         mensalidadeId = createdMens.id;
       }
 
-      const isAdmin = user.perfil === 'admin';
       const { error: payErr } = await client.from('pagamentos_mensalidade').insert({
         mensalidade_id: mensalidadeId,
-        medium_id: user.uid,
+        medium_id: effectiveMediumId,
         valor: Number(valor),
         forma_pagamento: forma,
         observacoes: observacao || '',
@@ -772,12 +815,22 @@ export const supabaseService = {
         validado_em: isAdmin ? new Date().toISOString() : null
       });
       if (payErr) return { ok: false, error: payErr.message };
+
+      if (isAdmin) {
+        await this.syncAuthenticatedData();
+        return { ok: true };
+      }
     }
 
-    const ok = store.registerFeePayment(competencia, valor, forma, observacao, {
+    const obsWithMember =
+      isAdmin && targetMed && targetMed.id !== user.uid
+        ? `${targetMed.nome}${observacao ? ` — ${observacao}` : ''}`
+        : observacao;
+
+    const ok = store.registerFeePayment(competencia, valor, forma, obsWithMember, {
       comprovanteUrl,
       comprovanteNome,
-      statusValidacao: user.perfil === 'admin' ? 'validado' : file ? 'pendente' : 'validado'
+      statusValidacao: isAdmin ? 'validado' : file ? 'pendente' : 'validado'
     });
 
     return ok ? { ok: true } : { ok: false, error: 'Valor inválido ou mensalidade já quitada.' };

@@ -134,10 +134,19 @@ export function renderFeeDetailsView() {
                   <span class="badge ${badgeCls}">${badgeLabel}</span>
                 </div>
                 ${
-                  isAdmin && st === 'pendente'
-                    ? `<div style="display:flex;gap:8px;margin-top:8px">
-                        <button type="button" class="btn-chip btn-chip--success" data-validate-pay="${escapeHtml(p.id)}:validado">Validar</button>
-                        <button type="button" class="btn-chip btn-chip--danger" data-validate-pay="${escapeHtml(p.id)}:rejeitado">Recusar</button>
+                  p.comprovante_url || (isAdmin && st === 'pendente')
+                    ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
+                        ${
+                          p.comprovante_url
+                            ? `<button type="button" class="btn-chip" data-view-receipt="${escapeHtml(p.comprovante_url)}">${icons.eye} Ver Comprovante</button>`
+                            : ''
+                        }
+                        ${
+                          isAdmin && st === 'pendente'
+                            ? `<button type="button" class="btn-chip btn-chip--success" data-validate-pay="${escapeHtml(p.id)}:validado">Validar</button>
+                               <button type="button" class="btn-chip btn-chip--danger" data-validate-pay="${escapeHtml(p.id)}:rejeitado">Recusar</button>`
+                            : ''
+                        }
                       </div>`
                     : ''
                 }
@@ -165,6 +174,24 @@ export function bindFeeDetailsEvents(container) {
     store.state.selectedCompetencia = shiftCompetencia(store.state.selectedCompetencia, 1);
     store.save();
     router.render();
+  });
+
+  container.querySelectorAll('[data-view-receipt]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const rawUrl = btn.dataset.viewReceipt;
+      const url = await supabaseService.getPixReceiptPreviewUrl(rawUrl);
+      if (!url) {
+        showToast('Comprovante disponível apenas quando conectado ao Supabase.');
+        return;
+      }
+      const isPdf = rawUrl.toLowerCase().endsWith('.pdf');
+      openModal({
+        title: 'Comprovante Pix Anexado',
+        bodyHtml: isPdf
+          ? `<iframe src="${escapeHtml(url)}" style="width:100%;height:65vh;border:0;border-radius:10px" title="Comprovante PDF"></iframe>`
+          : `<div style="text-align:center"><img src="${escapeHtml(url)}" alt="Comprovante Pix" style="max-width:100%;max-height:65vh;border-radius:10px" /></div>`
+      });
+    });
   });
 
   container.querySelectorAll('[data-validate-pay]').forEach((btn) => {
@@ -211,6 +238,25 @@ export function bindFeeDetailsEvents(container) {
               <span>Copiar Chave</span>
             </button>
           </div>
+
+          ${
+            store.state.user?.perfil === 'admin'
+              ? `<div class="input-group">
+                  <label class="input-label" for="pay-medium-select">Médium Pagador</label>
+                  <div class="input-box">
+                    <select id="pay-medium-select">
+                      ${store.state.mediums
+                        .filter((m) => m.status === 'ativo' && m.role !== 'consulente')
+                        .map(
+                          (m) =>
+                            `<option value="${escapeHtml(m.id)}">${escapeHtml(m.nome)} (${formatBRL(m.valorPadrao || 100)})</option>`
+                        )
+                        .join('')}
+                    </select>
+                  </div>
+                </div>`
+              : ''
+          }
 
           <div class="input-group">
             <label class="input-label" for="pay-value">Valor (restam ${formatBRL(restante)})</label>
@@ -285,12 +331,14 @@ export function bindFeeDetailsEvents(container) {
           const submitBtn = root.querySelector('#btn-confirm-pay');
 
           submitBtn.disabled = true;
+          const targetMediumId = root.querySelector('#pay-medium-select')?.value || '';
           const res = await supabaseService.registerPaymentWithReceipt({
             competencia: comp,
             valor: val,
             forma: method,
             observacao: obs,
-            file: selectedFile
+            file: selectedFile,
+            targetMediumId
           });
           submitBtn.disabled = false;
 
