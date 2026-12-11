@@ -19,6 +19,241 @@ function mapProfileToMedium(p) {
   };
 }
 
+  parseBankStatementFile(fileName, contentText) {
+    const lower = (fileName || '').toLowerCase();
+    const transactions = [];
+
+    if (lower.endsWith('.ofx') || contentText.includes('<OFX>') || contentText.includes('<STMTTRN>')) {
+      const blocks = contentText.split(/<STMTTRN>/i).slice(1);
+      blocks.forEach((rawBlock, idx) => {
+        const dtMatch = rawBlock.match(/<DTPOSTED>([^<\r\n]+)/i);
+        const amtMatch = rawBlock.match(/<TRNAMT>([^<\r\n]+)/i);
+        const memoMatch = rawBlock.match(/<(?:MEMO|NAME)>([^<\r\n]+)/i);
+        const fitMatch = rawBlock.match(/<FITID>([^<\r\n]+)/i);
+
+        const rawDate = (dtMatch?.[1] || '').trim().slice(0, 8);
+        const isoDate =
+          rawDate.length === 8
+            ? `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`
+            : new Date().toISOString().slice(0, 10);
+        const amount = parseFloat((amtMatch?.[1] || '0').replace(',', '.'));
+        const desc = (memoMatch?.[1] || `Transação OFX #${idx + 1}`).trim();
+        if (!Number.isNaN(amount) && amount !== 0) {
+          const fitId = (fitMatch?.[1] || `${isoDate}|${amount}|${desc}`).trim();
+          const hash = `ofx:${fitId}`;
+          transactions.push({
+            hash,
+            data: isoDate,
+            descricao: desc,
+            valor: amount,
+            tipoMovimento: amount >= 0 ? 'credito' : 'debito'
+          });
+        }
+      });
+      return transactions;
+    }
+
+    const lines = contentText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length === 0) return [];
+
+    const delim = lines[0].includes(';') ? ';' : ',';
+    const splitCsvLine = (line) => {
+      const out = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+          inQuotes = !inQuotes;
+        } else if (ch === delim && !inQuotes) {
+          out.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      out.push(cur.trim());
+      return out;
+    };
+
+    const firstCols = splitCsvLine(lines[0]).map((c) => c.toLowerCase());
+    const hasHeader = firstCols.some((c) =>
+      ['data', 'date', 'dt', 'descricao', 'descrição', 'historico', 'histórico', 'memo', 'valor', 'amount'].includes(c)
+    );
+    const dataLines = hasHeader ? lines.slice(1) : lines;
+
+    const normalizeDate = (raw) => {
+      const s = (raw || '').replace(/['"]/g, '').trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const br = s.match(/^(\d{2})[/-](\d{2})[/-](\d{4})/);
+      if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+      return new Date().toISOString().slice(0, 10);
+    };
+
+    const parseAmount = (raw) => {
+      let s = (raw || '').replace(/['"R$\s]/g, '');
+      if (!s) return NaN;
+      if (s.includes(',') && s.includes('.')) {
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else if (s.includes(',')) {
+        s = s.replace(',', '.');
+      }
+      return parseFloat(s);
+    };
+
+    dataLines.forEach((line, idx) => {
+      const cols = splitCsvLine(line);
+      if (cols.length < 2) return;
+      const isoDate = normalizeDate(cols[0]);
+      let amount = NaN;
+      let valIdx = -1;
+      for (let i = cols.length - 1; i >= 1; i -= 1) {
+        const parsed = parseAmount(cols[i]);
+        if (!Number.isNaN(parsed) && parsed !== 0) {
+          amount = parsed;
+          valIdx = i;
+          break;
+        }
+      }
+      if (Number.isNaN(amount)) return;
+
+      const descCols = cols.filter((_, i) => i !== 0 && i !== valIdx);
+      const desc = descCols.join(' - ').replace(/^["']|["']$/g, '').trim() || `Lançamento CSV #${idx + 1}`;
+      const hash = `csv:${isoDate}|${amount}|${desc}|${idx}`;
+      transactions.push({
+        hash,
+        data: isoDate,
+        descricao: desc,
+        valor: amount,
+        tipoMovimento: amount >= 0 ? 'credito' : 'debito'
+      });
+    });
+
+    return transactions;
+  },
+
+  suggestMediumForTransaction(descricao, mediums = store.state.mediums) {
+    const normDesc = (descricao || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    for (const m of mediums || []) {
+      const tokens = (m.nome || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .split(/\s+/)
+        .filter((t) => t.length >= 4);
+      if (tokens.some((tok) => normDesc.includes(tok))) {
+        return m;
+      }
+    }
+    return null;
+  },
+
+  async reconcileStatementEntry(payload) {
+    const res = store.reconciliarExtratoItem(payload);
+    if (!res.ok) return res;
+
+    const client = getSupabaseClient();
+    const user = store.state.user;
+    if (client && user) {
+      try {
+        await client.from('conciliacao_extrato_log').insert({
+          hash_transacao: payload.txHash,
+          data_transacao: payload.data || new Date().toISOString().slice(0, 10),
+          descricao: payload.descricao || '',
+          valor: Number(payload.valor || 0),
+          tipo_movimento: Number(payload.valor || 0) >= 0 ? 'credito' : 'debito',
+          acao_aplicada: payload.acao,
+          importado_por: user.uid
+        });
+        if (payload.acao === 'fluxo_caixa') {
+          const amt = Math.abs(Number(payload.valor || 0));
+          const cat = payload.categoria || (Number(payload.valor) >= 0 ? 'Doações e Eventos' : 'Manutenção e Materiais');
+          await client.from('fluxo_caixa').insert({
+            tipo: Number(payload.valor) >= 0 ? 'entrada' : 'saida',
+            categoria: cat,
+            descricao: payload.descricao || 'Conciliação OFX/CSV',
+            valor: amt,
+            data: payload.data || new Date().toISOString().slice(0, 10),
+            fundo_terreno: cat.toLowerCase().includes('terreno'),
+            registrado_por: user.uid
+          });
+        }
+      } catch (err) {
+        console.warn('Falha ao persistir log de conciliação no Supabase:', err);
+      }
+    }
+    return { ok: true };
+  },
+
+  async saveFilaGiraSession(sessionData) {
+    store.abrirSessaoFilaGira(sessionData);
+    const client = getSupabaseClient();
+    const user = store.state.user;
+    if (client && user) {
+      try {
+        await client.from('fila_gira_sessoes').insert({
+          titulo_gira: store.state.filaGira.sessaoAtiva.titulo,
+          data_gira: store.state.filaGira.sessaoAtiva.data,
+          status: 'aberta',
+          limite_online_hora: store.state.filaGira.sessaoAtiva.limiteOnline,
+          limite_presencial_hora: store.state.filaGira.sessaoAtiva.limitePresencial,
+          aberta_por: user.uid
+        });
+      } catch (err) {
+        console.warn('Falha ao salvar sessão da fila no Supabase:', err);
+      }
+    }
+    return { ok: true };
+  },
+
+  async addFilaGiraEntidade(entData) {
+    const created = store.adicionarEntidadeFilaGira(entData);
+    if (!created) return { ok: false, error: 'Informe o nome da entidade.' };
+    const client = getSupabaseClient();
+    if (client && store.state.filaGira?.sessaoAtiva?.id) {
+      try {
+        await client.from('fila_gira_entidades').insert({
+          sessao_id: store.state.filaGira.sessaoAtiva.id,
+          nome_entidade: created.nome,
+          linha_trabalho: created.linha,
+          medium_responsavel: created.mediumResponsavel,
+          ativa: true
+        });
+      } catch (err) {
+        console.warn('Falha ao persistir entidade da gira no Supabase:', err);
+      }
+    }
+    return { ok: true, entidade: created };
+  },
+
+  async enqueueConsulenteFilaGira(entryData) {
+    const item = store.entrarNaFilaGira(entryData);
+    if (!item) return { ok: false, error: 'Fila encerrada ou nome inválido.' };
+    const client = getSupabaseClient();
+    if (client && store.state.filaGira?.sessaoAtiva?.id) {
+      try {
+        await client.from('fila_gira_atendimentos').insert({
+          sessao_id: store.state.filaGira.sessaoAtiva.id,
+          entidade_id: null,
+          consulente_nome: item.consulenteNome,
+          canal_origem: item.canal,
+          status: 'aguardando',
+          observacao_cambono: item.observacao,
+          ordem: item.ordem
+        });
+      } catch (err) {
+        console.warn('Falha ao inserir consulente na fila no Supabase:', err);
+      }
+    }
+    return { ok: true, item };
+  },
+
 export const supabaseService = {
   isConfigured() {
     return isSupabaseConfigured();

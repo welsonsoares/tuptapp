@@ -415,6 +415,7 @@ export function renderReportsPlaceholderView() {
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn-chip" id="btn-export-balancete-csv">${icons.download} Exportar CSV</button>
           <button type="button" class="btn-chip" id="btn-export-balancete-pdf">${icons.download} Exportar PDF</button>
+          <button type="button" class="btn-chip" id="btn-import-extrato-ofx">${icons.upload} Importar OFX / CSV</button>
           <button type="button" class="btn-chip btn-chip--primary" id="btn-new-caixa-entry">${icons.plus} Lançar Movimento</button>
         </div>
       </div>
@@ -708,6 +709,112 @@ export function bindSecondaryEvents(container) {
     a.click();
     URL.revokeObjectURL(url);
     showToast('Balancete CSV exportado!');
+  });
+
+  container.querySelector('#btn-import-extrato-ofx')?.addEventListener('click', () => {
+    openModal({
+      title: 'Importar Extrato Bancário (OFX / CSV) & Conciliar',
+      bodyHtml: `
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <p class="text-muted" style="margin:0;font-size:0.82rem">
+            Envie um arquivo <strong>.ofx</strong> ou <strong>.csv</strong> para ler os lançamentos, identificar transferências de médiuns e conciliar mensalidades ou Fluxo de Caixa sem duplicidade.
+          </p>
+          <div class="input-group">
+            <label class="input-label" for="ofx-file-input">Arquivo de Extrato (.ofx ou .csv)</label>
+            <input id="ofx-file-input" type="file" accept=".ofx,.csv,text/csv,application/x-ofx" />
+          </div>
+          <div id="ofx-preview-list" style="display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto"></div>
+        </div>
+      `,
+      onMount: (root) => {
+        const fileInput = root.querySelector('#ofx-file-input');
+        const listEl = root.querySelector('#ofx-preview-list');
+        const mediums = store.state.mediums.filter((m) => m.status === 'ativo' && m.role !== 'consulente');
+        const alreadyHashes = new Set(store.state.conciliacaoHashes || []);
+
+        const renderTransactions = (txs) => {
+          if (!txs.length) {
+            listEl.innerHTML = '<div class="card"><span class="text-muted">Nenhuma transação encontrada no arquivo.</span></div>';
+            return;
+          }
+          listEl.innerHTML = txs
+            .map((tx, i) => {
+              const isDup = alreadyHashes.has(tx.hash);
+              const matchedMed = supabaseService.suggestMediumForTransaction(tx.descricao, mediums);
+              const isCredit = tx.valor >= 0;
+              return `
+                <div class="card" style="padding:10px;display:flex;flex-direction:column;gap:8px;opacity:${isDup ? '0.6' : '1'}">
+                  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <div>
+                      <strong>${escapeHtml(tx.descricao)}</strong>
+                      <div class="text-muted" style="font-size:0.76rem">${escapeHtml(tx.data)} • ${isCredit ? 'Crédito' : 'Débito'}${matchedMed ? ` • Sugestão: <strong>${escapeHtml(matchedMed.nome)}</strong>` : ''}</div>
+                    </div>
+                    <strong style="color:${isCredit ? 'var(--success)' : 'var(--danger)'}">${formatBRL(Math.abs(tx.valor))}</strong>
+                  </div>
+                  ${
+                    isDup
+                      ? '<span class="badge badge--green">Já conciliado (sem duplicidade)</span>'
+                      : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;align-items:center">
+                          <select class="input-box" style="padding:6px;min-height:34px" data-tx-acao="${i}">
+                            <option value="fluxo_caixa" ${!matchedMed ? 'selected' : ''}>Lançar no Fluxo de Caixa</option>
+                            ${isCredit ? `<option value="mensalidade" ${matchedMed ? 'selected' : ''}>Conciliar Mensalidade</option>` : ''}
+                            <option value="ignorado">Ignorar</option>
+                          </select>
+                          <select class="input-box" style="padding:6px;min-height:34px" data-tx-medium="${i}">
+                            ${mediums
+                              .map(
+                                (m) =>
+                                  `<option value="${escapeHtml(m.id)}" ${matchedMed && matchedMed.id === m.id ? 'selected' : ''}>${escapeHtml(m.nome)}</option>`
+                              )
+                              .join('')}
+                          </select>
+                          <input class="input-box" style="padding:6px 8px;min-height:34px" type="text" value="2026-12" data-tx-comp="${i}" placeholder="AAAA-MM" />
+                          <button type="button" class="btn-chip btn-chip--primary" data-tx-apply="${i}">Conciliar</button>
+                        </div>`
+                  }
+                </div>
+              `;
+            })
+            .join('');
+
+          listEl.querySelectorAll('[data-tx-apply]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const idx = Number(btn.dataset.txApply);
+              const tx = txs[idx];
+              const acao = listEl.querySelector(`[data-tx-acao="${idx}"]`)?.value || 'fluxo_caixa';
+              const mediumId = listEl.querySelector(`[data-tx-medium="${idx}"]`)?.value || '';
+              const competencia = listEl.querySelector(`[data-tx-comp="${idx}"]`)?.value || '2026-12';
+              const res = await supabaseService.reconcileStatementEntry({
+                txHash: tx.hash,
+                acao,
+                competencia,
+                mediumId,
+                valor: tx.valor,
+                data: tx.data,
+                categoria: tx.valor >= 0 ? 'Mensalidades e Contribuições' : 'Despesas Operacionais',
+                descricao: tx.descricao
+              });
+              if (!res.ok) {
+                showToast(res.error || 'Falha ao conciliar.');
+                return;
+              }
+              alreadyHashes.add(tx.hash);
+              showToast('Transação conciliada com sucesso.');
+              renderTransactions(txs);
+              router.render();
+            });
+          });
+        };
+
+        fileInput?.addEventListener('change', async (ev) => {
+          const file = ev.target.files?.[0];
+          if (!file) return;
+          const text = await file.text();
+          const parsed = supabaseService.parseBankStatementFile(file.name, text);
+          renderTransactions(parsed);
+        });
+      }
+    });
   });
 
   container.querySelector('#btn-new-caixa-entry')?.addEventListener('click', () => {
