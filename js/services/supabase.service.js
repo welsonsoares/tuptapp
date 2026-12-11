@@ -134,7 +134,15 @@ export const supabaseService = {
       client.from('termos_assinados').select('*').order('assinado_em', { ascending: false }),
       client.from('apostila_conteudos').select('*').order('ordem'),
       client.from('mensagens_direcao').select('*').order('created_at', { ascending: false }),
-      client.from('mensalidades').select('*, pagamentos_mensalidade(*)').eq('medium_id', user.uid),
+      isAdmin
+        ? client
+            .from('mensalidades')
+            .select('*, pagamentos_mensalidade(*), profiles(id, nome, email, role, status)')
+            .order('competencia', { ascending: false })
+        : client
+            .from('mensalidades')
+            .select('*, pagamentos_mensalidade(*)')
+            .eq('medium_id', user.uid),
       client.from('apostilas_pdf').select('*').order('ordem'),
       client.from('apostilas_liberacoes').select('*').order('liberado_em', { ascending: false })
     ];
@@ -215,29 +223,76 @@ export const supabaseService = {
     }
 
     if (Array.isArray(mensRes?.data) && mensRes.data.length > 0) {
-      const mapped = {};
-      mensRes.data.forEach((m) => {
-        mapped[m.competencia] = {
-          id: m.id,
-          competencia: m.competencia,
-          vencimentoDia: m.vencimento_dia,
-          valorTotal: Number(m.valor_total),
-          valorPago: Number(m.valor_pago),
-          status: m.status,
-          observacoes: m.observacoes || '',
-          pagamentos: (m.pagamentos_mensalidade || []).map((p) => ({
-            id: p.id,
-            data: p.data_pagamento,
-            valor: Number(p.valor),
-            descricao: p.observacoes || (p.status_validacao === 'pendente' ? 'Aguardando validação' : 'Pagamento'),
-            forma: p.forma_pagamento,
-            comprovante_url: p.comprovante_url || '',
-            status_validacao: p.status_validacao
-          }))
-        };
-      });
-      store.state.mensalidades = mapped;
+      if (!isAdmin) {
+        const mapped = {};
+        mensRes.data.forEach((m) => {
+          mapped[m.competencia] = {
+            id: m.id,
+            competencia: m.competencia,
+            vencimentoDia: m.vencimento_dia,
+            valorTotal: Number(m.valor_total),
+            valorPago: Number(m.valor_pago),
+            status: m.status,
+            observacoes: m.observacoes || '',
+            pagamentos: (m.pagamentos_mensalidade || []).map((p) => ({
+              id: p.id,
+              data: p.data_pagamento,
+              valor: Number(p.valor),
+              descricao:
+                p.observacoes ||
+                (p.status_validacao === 'pendente' ? 'Aguardando validação' : 'Pagamento'),
+              forma: p.forma_pagamento,
+              comprovante_url: p.comprovante_url || '',
+              status_validacao: p.status_validacao
+            }))
+          };
+        });
+        store.state.mensalidades = mapped;
+      } else {
+        store.state.adminMensalidadesList = mensRes.data;
+        const byComp = {};
+        mensRes.data.forEach((m) => {
+          const c = m.competencia;
+          if (!byComp[c]) {
+            byComp[c] = {
+              competencia: c,
+              vencimentoDia: 10,
+              valorTotal: 0,
+              valorPago: 0,
+              status: 'pendente',
+              observacoes: '',
+              pagamentos: [],
+              count: 0
+            };
+          }
+          byComp[c].count += 1;
+          byComp[c].valorTotal += Number(m.valor_total || 0);
+          byComp[c].valorPago += Number(m.valor_pago || 0);
+          (m.pagamentos_mensalidade || []).forEach((p) => {
+            byComp[c].pagamentos.push({
+              id: p.id,
+              data: p.data_pagamento,
+              valor: Number(p.valor),
+              descricao: `${m.profiles?.nome ? `${m.profiles.nome} — ` : ''}${
+                p.observacoes ||
+                (p.status_validacao === 'pendente' ? 'Aguardando validação' : 'Pagamento')
+              }`,
+              forma: p.forma_pagamento,
+              comprovante_url: p.comprovante_url || '',
+              status_validacao: p.status_validacao,
+              mensalidade_id: m.id
+            });
+          });
+        });
+        Object.values(byComp).forEach((agg) => {
+          agg.status = agg.valorPago >= agg.valorTotal && agg.valorTotal > 0 ? 'pago' : 'pendente';
+          agg.observacoes = `Consolidado da competência ${agg.competencia} (${agg.count} registro(s)).`;
+          delete agg.count;
+        });
+        store.state.mensalidades = { ...store.state.mensalidades, ...byComp };
+      }
     }
+    store.recomputeAdminStats();
 
     if (isAdmin) {
       if (Array.isArray(profRes?.data)) {
@@ -757,6 +812,18 @@ export const supabaseService = {
     }
     const restante = Math.max(0, fee.valorTotal - fee.valorPago);
     fee.status = restante === 0 ? 'pago' : fee.valorPago > 0 ? 'parcial' : 'pendente';
+    if (Array.isArray(store.state.adminMensalidadesList)) {
+      store.state.adminMensalidadesList.forEach((row) => {
+        const match = (row.pagamentos_mensalidade || []).find((p) => p.id === pagamentoId);
+        if (match) {
+          match.status_validacao = statusValidacao;
+          if (statusValidacao === 'validado' && prevStatus !== 'validado') {
+            row.valor_pago = Math.min(Number(row.valor_total || 0), Number(row.valor_pago || 0) + pag.valor);
+          }
+        }
+      });
+    }
+    store.recomputeAdminStats();
     store.save();
     return { ok: true };
   },

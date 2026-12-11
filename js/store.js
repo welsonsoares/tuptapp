@@ -557,8 +557,48 @@ export const store = {
   },
 
   recomputeAdminStats() {
-    const ativos = this.state.mediums.filter((m) => m.status === 'ativo' && m.role !== 'consulente').length;
+    const ativos = this.state.mediums.filter(
+      (m) => m.status === 'ativo' && m.role !== 'consulente'
+    ).length;
     this.state.adminStats.mediunsAtivos = ativos;
+
+    const comp = this.state.selectedCompetencia || '2026-11';
+    const adminRows = (this.state.adminMensalidadesList || []).filter(
+      (m) => m.competencia === comp
+    );
+    const feesList =
+      adminRows.length > 0
+        ? adminRows.map((m) => ({
+            valorTotal: Number(m.valor_total || 0),
+            valorPago: Number(m.valor_pago || 0),
+            pagamentos: m.pagamentos_mensalidade || []
+          }))
+        : Object.values(this.state.mensalidades || {}).filter((f) => f.competencia === comp);
+
+    if (feesList.length > 0) {
+      let pagas = 0;
+      let pendentes = 0;
+      let recebidoComp = 0;
+
+      feesList.forEach((f) => {
+        const pagoValidado = (f.pagamentos || [])
+          .filter((p) => (p.status_validacao || 'validado') === 'validado')
+          .reduce((acc, p) => acc + Number(p.valor || 0), 0);
+        const efetivoPago = Math.max(Number(f.valorPago || 0), pagoValidado);
+        recebidoComp += efetivoPago;
+
+        const valorTotal = Number(f.valorTotal || 0);
+        if (efetivoPago >= valorTotal && valorTotal > 0) {
+          pagas += 1;
+        } else {
+          pendentes += 1;
+        }
+      });
+
+      this.state.adminStats.mensalidadesPagas = pagas;
+      this.state.adminStats.mensalidadesPendentes = pendentes;
+      this.state.adminStats.totalRecebidoMes = recebidoComp;
+    }
   },
 
   loginAs(perfil, nomeCustom, extra = {}) {

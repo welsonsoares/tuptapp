@@ -155,11 +155,28 @@ function renderScreen(route) {
 
 async function bootstrap() {
   if (isSupabaseConfigured() && supabase) {
-    supabase.auth.onAuthStateChange((event) => {
+    supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
         openPasswordRecoveryModal();
       } else if (event === 'SIGNED_OUT') {
         store.logout();
+        router.navigate('public-area', { resetHistory: true });
+      } else if (event === 'SIGNED_IN' && session?.user && !store.state.user) {
+        try {
+          const res = await store.loadSessionFromSupabase();
+          if (res.status === 'authenticated') {
+            await supabaseService.syncAuthenticatedData();
+            router.navigate(
+              res.profile?.role === 'admin' ? 'admin-dashboard' : 'medium-home',
+              { resetHistory: true }
+            );
+          } else if (res.status === 'inactive') {
+            setAuthNotice(res.message);
+            router.navigate('login', { resetHistory: true });
+          }
+        } catch (err) {
+          console.warn('Erro ao sincronizar sessão SIGNED_IN:', err);
+        }
       }
     });
 

@@ -374,24 +374,74 @@ export function renderDirecaoView() {
   `;
 }
 
+let balancetePeriodo = 'mensal';
+
+function getFilteredCaixaByPeriodo(fluxoCaixa, periodo) {
+  const dates = fluxoCaixa.map((i) => i.data).filter(Boolean).sort();
+  const latest = dates[dates.length - 1] || new Date().toISOString().slice(0, 10);
+  const refDate = new Date(`${latest}T23:59:59`);
+  const cutoff = new Date(refDate);
+  if (periodo === 'mensal') {
+    cutoff.setMonth(cutoff.getMonth() - 1);
+  } else if (periodo === 'semestral') {
+    cutoff.setMonth(cutoff.getMonth() - 6);
+  } else {
+    cutoff.setFullYear(cutoff.getFullYear() - 1);
+  }
+  const isoCut = cutoff.toISOString().slice(0, 10);
+  const filtered = fluxoCaixa.filter((i) => !i.data || i.data >= isoCut);
+  return filtered.length > 0 ? filtered : fluxoCaixa;
+}
+
 export function renderReportsPlaceholderView() {
   const { adminStats, fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
-  const totalEntradas = fluxoCaixa.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
-  const totalSaidas = fluxoCaixa.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const itemsPeriodo = getFilteredCaixaByPeriodo(fluxoCaixa, balancetePeriodo);
+  const totalEntradas = itemsPeriodo.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
+  const totalSaidas = itemsPeriodo.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
   const saldoCaixa = totalEntradas - totalSaidas;
   const totalTerreno = store.getFundoTerrenoTotal();
   const pctTerreno = Math.min(100, Math.round((totalTerreno / fundoTerrenoMeta) * 100));
+  const maxBar = Math.max(totalEntradas, totalSaidas, 1);
+  const pctEnt = Math.round((totalEntradas / maxBar) * 100);
+  const pctSai = Math.round((totalSaidas / maxBar) * 100);
 
   return `
-    <div class="page-pad">
+    <div class="page-pad" id="balancete-report-root">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
         <h1 class="screen-heading" style="margin:0">
           <span style="color:var(--brand-brown);display:inline-flex">${icons.chart}</span>
-          <span>Fluxo de Caixa &amp; Fundo Pró-Terreno</span>
+          <span>Balancete, Fluxo de Caixa &amp; Fundo Pró-Terreno</span>
         </h1>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn-chip" id="btn-export-balancete-csv">${icons.download} Exportar CSV</button>
+          <button type="button" class="btn-chip" id="btn-export-balancete-pdf">${icons.download} Exportar PDF</button>
           <button type="button" class="btn-chip btn-chip--primary" id="btn-new-caixa-entry">${icons.plus} Lançar Movimento</button>
+        </div>
+      </div>
+
+      <div class="filter-tabs" role="tablist" aria-label="Período do balancete">
+        <button type="button" class="filter-tab ${balancetePeriodo === 'mensal' ? 'is-active' : ''}" data-balancete-periodo="mensal">Mensal</button>
+        <button type="button" class="filter-tab ${balancetePeriodo === 'semestral' ? 'is-active' : ''}" data-balancete-periodo="semestral">Semestral</button>
+        <button type="button" class="filter-tab ${balancetePeriodo === 'anual' ? 'is-active' : ''}" data-balancete-periodo="anual">Anual</button>
+      </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:10px">
+        <strong style="font-size:0.95rem">Comparativo Receitas x Despesas (${balancetePeriodo.toUpperCase()})</strong>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px">
+              <span>Receitas / Entradas</span>
+              <strong style="color:var(--success)">${formatBRL(totalEntradas)}</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill progress-fill--done" style="width:${pctEnt}%"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px">
+              <span>Despesas / Saídas</span>
+              <strong style="color:var(--danger)">${formatBRL(totalSaidas)}</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:${pctSai}%;background:var(--danger)"></div></div>
+          </div>
         </div>
       </div>
 
@@ -737,6 +787,41 @@ export function bindSecondaryEvents(container) {
         onSuccess: () => router.render()
       });
     });
+  });
+
+  container.querySelectorAll('[data-balancete-periodo]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      balancetePeriodo = btn.dataset.balancetePeriodo;
+      router.render();
+    });
+  });
+
+  container.querySelector('#btn-export-balancete-pdf')?.addEventListener('click', () => {
+    const { fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
+    const items = getFilteredCaixaByPeriodo(fluxoCaixa, balancetePeriodo);
+    const totalEnt = items.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);
+    const totalSai = items.filter((i) => i.tipo === 'saida').reduce((s, i) => s + Number(i.valor || 0), 0);
+    const saldo = totalEnt - totalSai;
+    const terreno = store.getFundoTerrenoTotal();
+    const win = window.open('', '_blank', 'width=800,height=600');
+    if (!win) {
+      showToast('Permita pop-ups para gerar o PDF do balancete.');
+      return;
+    }
+    win.document.write(`
+      <html><head><title>Balancete TUPTA (${balancetePeriodo.toUpperCase()})</title>
+      <style>body{font-family:sans-serif;padding:24px;color:#222}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:8px;text-align:left}</style></head>
+      <body>
+        <h1>TUPTA — Balancete (${balancetePeriodo.toUpperCase()})</h1>
+        <p><strong>Receitas:</strong> ${formatBRL(totalEnt)} | <strong>Despesas:</strong> ${formatBRL(totalSai)} | <strong>Saldo:</strong> ${formatBRL(saldo)}</p>
+        <p><strong>Fundo Pró-Terreno:</strong> ${formatBRL(terreno)} / ${formatBRL(fundoTerrenoMeta)}</p>
+        <table><thead><tr><th>Data</th><th>Tipo</th><th>Categoria</th><th>Descrição</th><th>Valor</th></tr></thead>
+        <tbody>${items.map((c) => `<tr><td>${escapeHtml(c.data)}</td><td>${escapeHtml(c.tipo)}</td><td>${escapeHtml(c.categoria)}</td><td>${escapeHtml(c.descricao)}</td><td>${formatBRL(c.valor)}</td></tr>`).join('')}</tbody></table>
+        <script>window.onload=()=>window.print();</script>
+      </body></html>
+    `);
+    win.document.close();
+    showToast('Janela de impressão/PDF do balancete aberta.');
   });
 
   container.querySelector('#direcao-msg-form')?.addEventListener('submit', async (e) => {
