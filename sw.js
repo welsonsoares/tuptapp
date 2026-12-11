@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tupta-app-shell-v3';
+const CACHE_NAME = 'tupta-app-shell-v4';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -10,6 +10,7 @@ const APP_SHELL_ASSETS = [
   './css/screens.css',
   './css/modules.css',
   './assets/logo-tupta.svg',
+  './assets/logo-tupta.png',
   './assets/banner-conga.svg',
   './assets/banner-guias.svg',
   './assets/gira-cafe.svg',

@@ -121,6 +121,7 @@
 .public-brand img {
   width: 34px;
   height: 34px;
+  object-fit: contain;
 }
 
 .public-brand-title {

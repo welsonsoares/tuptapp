@@ -83,6 +83,7 @@
 .header-brand img {
   width: 28px;
   height: 28px;
+  object-fit: contain;
 }
 
 .header-brand span {
@@ -278,6 +279,7 @@
   .sidebar-brand img {
     width: 46px;
     height: 46px;
+    object-fit: contain;
     flex-shrink: 0;
   }
 

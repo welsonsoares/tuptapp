@@ -50,8 +50,9 @@
 }
 
 .login-logo {
-  width: 98px;
-  height: 98px;
+  width: 124px;
+  height: 124px;
+  object-fit: contain;
   margin-bottom: 6px;
 }
 
