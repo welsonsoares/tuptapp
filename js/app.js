@@ -3,7 +3,13 @@ import { router } from './router.js';
 import { supabase, isSupabaseConfigured } from './supabase-config.js';
 import { supabaseService } from './services/supabase.service.js';
 import { renderAppShell, bindShellEvents, openModal, showToast } from './components/shell.js';
-import { renderLoginView, bindLoginEvents, setAuthNotice } from './views/auth.view.js';
+import {
+  renderLoginView,
+  bindLoginEvents,
+  renderResetPasswordView,
+  bindResetPasswordEvents,
+  setAuthNotice
+} from './views/auth.view.js';
 import { renderPublicView, bindPublicEvents } from './views/public.view.js';
 import { renderAdminDashboardView, bindAdminDashboardEvents } from './views/admin-dashboard.view.js';
 import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.view.js';
@@ -26,6 +32,11 @@ import {
 } from './views/secondary.view.js';
 
 const appRoot = document.getElementById('app');
+
+function navigateToResetPasswordScreen() {
+  router.navigate('reset-password', { resetHistory: true });
+  renderScreen('reset-password');
+}
 
 function openPasswordRecoveryModal() {
   openModal({
@@ -72,6 +83,12 @@ function renderScreen(route) {
     setAuthNotice('Seu acesso está temporariamente inativo. Procure a direção do TUPTA.');
     appRoot.innerHTML = renderLoginView();
     bindLoginEvents(appRoot);
+    return;
+  }
+
+  if (route === 'reset-password') {
+    appRoot.innerHTML = renderResetPasswordView();
+    bindResetPasswordEvents(appRoot);
     return;
   }
 
@@ -163,7 +180,7 @@ async function bootstrap() {
   if (isSupabaseConfigured() && supabase) {
     supabase.auth.onAuthStateChange(async (event, session) => {
       if (event === 'PASSWORD_RECOVERY') {
-        openPasswordRecoveryModal();
+        navigateToResetPasswordScreen();
       } else if (event === 'SIGNED_OUT') {
         store.logout();
         router.navigate('public-area', { resetHistory: true });
@@ -206,8 +223,11 @@ async function bootstrap() {
     store.executarVerificacaoLembretesAutomaticos();
   }
   router.init(renderScreen);
-  if (isSupabaseConfigured() && !store.state.user && window.location.hash.includes('type=recovery')) {
-    openPasswordRecoveryModal();
+  if (
+    window.location.hash.includes('type=recovery') ||
+    window.location.search.includes('type=recovery')
+  ) {
+    navigateToResetPasswordScreen();
   }
 }
 
