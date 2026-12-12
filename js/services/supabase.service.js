@@ -418,6 +418,8 @@ export const supabaseService = {
 
     const isoClient = createIsolatedAuthClient();
     const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
+    const targetRole = target.role || 'medium';
+    const targetFuncao = target.funcao || (targetRole === 'pre_medium' ? 'Pré-Médium' : 'Médium de Corrente');
     const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
       email: cleanEmail,
       password: cleanPass,
@@ -425,12 +427,21 @@ export const supabaseService = {
         emailRedirectTo: redirectTo,
         data: {
           nome: target.nome,
-          telefone: target.telefone || ''
+          telefone: target.telefone || '',
+          role: targetRole,
+          funcao_casa: targetFuncao
         }
       }
     });
 
     if (signUpErr) {
+      if (String(signUpErr.message || '').toLowerCase().includes('rate limit')) {
+        return {
+          ok: false,
+          error:
+            'Limite de envio de e-mails do Supabase Auth atingido temporariamente (email rate limit exceeded). Aguarde alguns minutos ou desative "Confirm email" / configure SMTP no Supabase.'
+        };
+      }
       return { ok: false, error: `Falha ao criar login no Supabase Auth: ${signUpErr.message}` };
     }
 
@@ -558,13 +569,22 @@ export const supabaseService = {
           emailRedirectTo: redirectTo,
           data: {
             nome: cleanNome,
-            telefone: cleanTel
+            telefone: cleanTel,
+            role,
+            funcao_casa: cleanFuncao
           }
         }
       });
 
       if (signUpErr) {
-        return { ok: false, error: `Erro ao criar usuário de acesso: ${signUpErr.message}` };
+        if (String(signUpErr.message || '').toLowerCase().includes('rate limit')) {
+        return {
+          ok: false,
+          error:
+            'Limite de envio de e-mails do Supabase Auth atingido temporariamente (email rate limit exceeded). Aguarde alguns minutos, desative "Confirm email" em Authentication > Providers > Email no Supabase ou configure um SMTP próprio.'
+        };
+      }
+      return { ok: false, error: `Erro ao criar usuário de acesso: ${signUpErr.message}` };
       }
 
       const newUid = signUpData?.user?.id;

@@ -245,16 +245,35 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_role text;
 BEGIN
-  INSERT INTO public.profiles (id, nome, email, role, status)
+  v_role := COALESCE(NEW.raw_user_meta_data ->> 'role', 'consulente');
+  IF v_role NOT IN ('consulente', 'pre_medium', 'medium', 'admin') THEN
+    v_role := 'consulente';
+  END IF;
+
+  INSERT INTO public.profiles (id, nome, email, telefone, role, status, funcao_casa)
   VALUES (
     NEW.id,
     COALESCE(NEW.raw_user_meta_data ->> 'nome', split_part(COALESCE(NEW.email, 'Novo Integrante'), '@', 1)),
     NEW.email,
-    'consulente',
-    'ativo'
+    COALESCE(NEW.raw_user_meta_data ->> 'telefone', ''),
+    v_role,
+    'ativo',
+    COALESCE(
+      NEW.raw_user_meta_data ->> 'funcao_casa',
+      CASE WHEN v_role = 'medium' THEN 'Médium de Corrente'
+           WHEN v_role = 'pre_medium' THEN 'Pré-Médium'
+           ELSE 'Médium em Desenvolvimento' END
+    )
   )
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT (id) DO UPDATE
+  SET
+    nome = EXCLUDED.nome,
+    telefone = COALESCE(NULLIF(EXCLUDED.telefone, ''), public.profiles.telefone),
+    role = EXCLUDED.role,
+    funcao_casa = COALESCE(NULLIF(EXCLUDED.funcao_casa, ''), public.profiles.funcao_casa);
   RETURN NEW;
 END;
 $$;
