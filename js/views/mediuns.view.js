@@ -367,29 +367,65 @@ export function renderMediunsView() {
   `;
 }
 
+function normalizePhoneWa(tel) {
+  const digits = String(tel || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('55') && digits.length >= 12) return digits;
+  if (digits.length === 10 || digits.length === 11) return `55${digits}`;
+  return digits;
+}
+
+function getAppPublicUrl() {
+  try {
+    return window.location.href.split('#')[0].split('?')[0];
+  } catch {
+    return 'https://tuptapp.netlify.app/';
+  }
+}
+
 function showCredentialsModal(nome, creds) {
-  const shareMsg = `Axé, ${nome}! Seu acesso ao aplicativo TUPTA foi criado.\nLogin (E-mail): ${creds.email}\nSenha provisória: ${creds.password}`;
+  const appUrl = getAppPublicUrl();
+  const waDigits = normalizePhoneWa(creds.telefone || '');
+  const shareMsg =
+    `Axé, ${nome}! Seu acesso ao aplicativo TUPTAPP (Tenda de Umbanda Pai Tomé das Almas) foi criado.\n\n` +
+    `🔗 Link de acesso: ${appUrl}\n` +
+    `📧 Login (E-mail): ${creds.email}\n` +
+    `🔑 Senha inicial: ${creds.password}\n\n` +
+    `Recomendamos alterar ou guardar sua senha após o primeiro acesso.`;
+  const emailSubject = 'Acesso ao TUPTAPP — Dados de Login';
+  const mailtoHref = `mailto:${encodeURIComponent(creds.email)}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(shareMsg)}`;
+  const waHref = waDigits
+    ? `https://wa.me/${waDigits}?text=${encodeURIComponent(shareMsg)}`
+    : `https://wa.me/?text=${encodeURIComponent(shareMsg)}`;
+
   openModal({
     title: 'Acesso do Médium Gerado ✓',
     bodyHtml: `
       <div class="list-stack">
         <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
-          Usuário e senha provisionados com sucesso para <strong>${escapeHtml(nome)}</strong>:
+          Usuário e senha criados para <strong>${escapeHtml(nome)}</strong>. Envie os dados abaixo diretamente por <strong>WhatsApp</strong> ou <strong>E-mail</strong>:
         </p>
         <div class="card-soft" style="display:flex;flex-direction:column;gap:6px;font-size:0.86rem">
+          <div><strong>Link do App:</strong> <span style="word-break:break-all">${escapeHtml(appUrl)}</span></div>
           <div><strong>E-mail (Login):</strong> ${escapeHtml(creds.email)}</div>
           <div><strong>Senha Inicial:</strong> <code style="font-size:0.95rem;font-weight:700">${escapeHtml(creds.password)}</code></div>
+          ${waDigits ? `<div><strong>WhatsApp destino:</strong> +${escapeHtml(waDigits)}</div>` : ''}
         </div>
         ${
           creds.needsEmailConfirm
             ? `<div style="font-size:0.78rem;color:var(--brand-brown-dark)">
-                Obs.: Se o Supabase Auth estiver com confirmação de e-mail ativa, o médium deve confirmar o link recebido na caixa de entrada antes do primeiro login.
+                Obs.: O Supabase Auth também enviou um e-mail automático de confirmação para <strong>${escapeHtml(creds.email)}</strong>. Caso a confirmação de e-mail esteja ativa no projeto, o médium deve clicar no link recebido antes do primeiro login.
               </div>`
             : ''
         }
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="btn-chip btn-chip--primary" id="btn-copy-creds">${icons.copy} Copiar Credenciais</button>
-          <a class="btn-chip" href="https://wa.me/?text=${encodeURIComponent(shareMsg)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+          <a class="btn-chip btn-chip--primary" href="${waHref}" target="_blank" rel="noopener">
+            Enviar por WhatsApp${waDigits ? '' : ' (Escolher Contato)'}
+          </a>
+          <a class="btn-chip btn-chip--primary" href="${mailtoHref}">
+            Enviar por E-mail
+          </a>
+          <button type="button" class="btn-chip" id="btn-copy-creds">${icons.copy} Copiar Mensagem</button>
         </div>
       </div>
     `,
@@ -397,9 +433,9 @@ function showCredentialsModal(nome, creds) {
       root.querySelector('#btn-copy-creds')?.addEventListener('click', async () => {
         try {
           await navigator.clipboard.writeText(shareMsg);
-          showToast('Credenciais copiadas!');
+          showToast('Mensagem com link, login e senha copiada!');
         } catch {
-          showToast('Copie manualmente o e-mail e a senha acima.');
+          showToast('Copie manualmente os dados acima.');
         }
       });
     }
@@ -476,6 +512,13 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
               <div class="input-box"><input id="ficha-guia" type="text" value="${escapeHtml(m.orixas_guias?.guiaChefe || '')}" /></div>
             </div>
             <button type="submit" class="btn-primary btn-primary--centered">Salvar Alterações</button>
+            ${
+              !String(m.id).startsWith('med-') && m.email
+                ? `<button type="button" class="btn-chip" id="btn-ficha-enviar-acesso" style="width:100%;justify-content:center;margin-top:4px">
+                    Enviar Dados de Acesso / Redefinição por WhatsApp ou E-mail
+                  </button>`
+                : ''
+            }
           </form>
         </div>
 
@@ -637,12 +680,48 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
         close();
         router.render();
         if (res.credentials) {
-          showCredentialsModal(m.nome, res.credentials);
+          showCredentialsModal(m.nome, { ...res.credentials, telefone: root.querySelector('#ficha-tel').value.trim() });
         } else if (res.localOnlyWarning) {
           showToast('Ficha salva localmente. Informe e-mail e senha na ficha para ativar o login.');
         } else {
           showToast('Ficha do médium atualizada!');
         }
+      });
+
+      root.querySelector('#btn-ficha-enviar-acesso')?.addEventListener('click', async (ev) => {
+        const btn = ev.currentTarget;
+        const emailAtual = root.querySelector('#ficha-email')?.value.trim() || m.email;
+        const telAtual = root.querySelector('#ficha-tel')?.value.trim() || m.telefone || '';
+        if (!emailAtual) {
+          showToast('Preencha o e-mail de acesso primeiro.');
+          return;
+        }
+        btn.disabled = true;
+        const resetRes = await supabaseService.sendPasswordResetForMedium(emailAtual);
+        btn.disabled = false;
+        const appUrl = getAppPublicUrl();
+        const waDigits = normalizePhoneWa(telAtual);
+        const msg =
+          `Axé, ${m.nome}! Seguem seus dados de acesso ao TUPTAPP:\n\n` +
+          `🔗 Link do App: ${appUrl}\n` +
+          `📧 Login (E-mail): ${emailAtual}\n` +
+          (resetRes.ok
+            ? `🔑 Enviamos também um link de definição/redefinição de senha para o seu e-mail.`
+            : `🔑 Use a senha cadastrada pela direção (ou clique em "Esqueci minha senha" na tela de login).`);
+        openModal({
+          title: 'Enviar Acesso ao Médium',
+          bodyHtml: `
+            <div class="list-stack">
+              <p style="margin:0;font-size:0.85rem;color:var(--text-secondary)">
+                ${resetRes.ok ? 'E-mail de definição de senha disparado pelo Supabase Auth! ' : ''}Escolha como deseja enviar o aviso com o link e login para <strong>${escapeHtml(m.nome)}</strong>:
+              </p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <a class="btn-chip btn-chip--primary" href="${waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+                <a class="btn-chip btn-chip--primary" href="mailto:${encodeURIComponent(emailAtual)}?subject=${encodeURIComponent('Acesso ao TUPTAPP')}&body=${encodeURIComponent(msg)}">Enviar por E-mail</a>
+              </div>
+            </div>
+          `
+        });
       });
 
       root.querySelector('#ficha-obrigacao-form')?.addEventListener('submit', async (e) => {
@@ -864,7 +943,7 @@ export function bindMediunsEvents(container) {
           close();
           router.render();
           if (res.credentials) {
-            showCredentialsModal(nome, res.credentials);
+            showCredentialsModal(nome, { ...res.credentials, telefone: root.querySelector('#nm-tel').value.trim() });
           } else {
             showToast('Cadastro adicionado!');
           }

@@ -354,6 +354,20 @@ export const supabaseService = {
     return { ok: true, record };
   },
 
+  async sendPasswordResetForMedium(email) {
+    const client = getSupabaseClient();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!client || !cleanEmail) return { ok: false };
+    try {
+      const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
+      const { error } = await client.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  },
+
   async toggleMediumStatus(mediumId) {
     const target = store.state.mediums.find((m) => m.id === mediumId);
     if (!target) return { ok: false, error: 'Médium não encontrado.' };
@@ -399,10 +413,12 @@ export const supabaseService = {
     }
 
     const isoClient = createIsolatedAuthClient();
+    const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
     const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
       email: cleanEmail,
       password: cleanPass,
       options: {
+        emailRedirectTo: redirectTo,
         data: {
           nome: target.nome,
           telefone: target.telefone || ''
@@ -530,10 +546,12 @@ export const supabaseService = {
       }
 
       const isoClient = createIsolatedAuthClient();
+      const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
       const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
         email: cleanEmail,
         password: passwordToUse,
         options: {
+          emailRedirectTo: redirectTo,
           data: {
             nome: cleanNome,
             telefone: cleanTel
