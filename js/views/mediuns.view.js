@@ -367,6 +367,45 @@ export function renderMediunsView() {
   `;
 }
 
+function showCredentialsModal(nome, creds) {
+  const shareMsg = `Axé, ${nome}! Seu acesso ao aplicativo TUPTA foi criado.\nLogin (E-mail): ${creds.email}\nSenha provisória: ${creds.password}`;
+  openModal({
+    title: 'Acesso do Médium Gerado ✓',
+    bodyHtml: `
+      <div class="list-stack">
+        <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+          Usuário e senha provisionados com sucesso para <strong>${escapeHtml(nome)}</strong>:
+        </p>
+        <div class="card-soft" style="display:flex;flex-direction:column;gap:6px;font-size:0.86rem">
+          <div><strong>E-mail (Login):</strong> ${escapeHtml(creds.email)}</div>
+          <div><strong>Senha Inicial:</strong> <code style="font-size:0.95rem;font-weight:700">${escapeHtml(creds.password)}</code></div>
+        </div>
+        ${
+          creds.needsEmailConfirm
+            ? `<div style="font-size:0.78rem;color:var(--brand-brown-dark)">
+                Obs.: Se o Supabase Auth estiver com confirmação de e-mail ativa, o médium deve confirmar o link recebido na caixa de entrada antes do primeiro login.
+              </div>`
+            : ''
+        }
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn-chip btn-chip--primary" id="btn-copy-creds">${icons.copy} Copiar Credenciais</button>
+          <a class="btn-chip" href="https://wa.me/?text=${encodeURIComponent(shareMsg)}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+        </div>
+      </div>
+    `,
+    onMount: (root) => {
+      root.querySelector('#btn-copy-creds')?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(shareMsg);
+          showToast('Credenciais copiadas!');
+        } catch {
+          showToast('Copie manualmente o e-mail e a senha acima.');
+        }
+      });
+    }
+  });
+}
+
 function openMediumFichaModal(mediumId, activeTab = 'dados') {
   const m = store.state.mediums.find((item) => item.id === mediumId);
   if (!m) return;
@@ -387,10 +426,29 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
 
         <div data-ficha-panel="dados" style="${activeTab === 'dados' ? '' : 'display:none'}">
           <form id="ficha-dados-form" class="login-form">
+            ${
+              String(m.id).startsWith('med-')
+                ? `<div class="card-soft" style="border-left:4px solid var(--brand-gold);font-size:0.8rem">
+                    <strong>Cadastro sem login vinculado:</strong> Preencha o <strong>E-mail de Acesso</strong> e a <strong>Senha Inicial</strong> abaixo para gerar o usuário no Supabase e liberar o acesso ao perfil deste médium.
+                  </div>`
+                : ''
+            }
             <div class="input-group">
               <label class="input-label">Nome</label>
               <div class="input-box"><input id="ficha-nome" type="text" value="${escapeHtml(m.nome)}" required /></div>
             </div>
+            <div class="input-group">
+              <label class="input-label">E-mail de Acesso (Login)</label>
+              <div class="input-box"><input id="ficha-email" type="email" value="${escapeHtml(m.email || '')}" placeholder="email@dominio.com" /></div>
+            </div>
+            ${
+              String(m.id).startsWith('med-')
+                ? `<div class="input-group">
+                    <label class="input-label">Senha Inicial de Acesso (mín. 6 caracteres)</label>
+                    <div class="input-box"><input id="ficha-senha-inicial" type="text" value="Tupta@${Math.floor(1000 + Math.random() * 9000)}" placeholder="Ex.: Tupta@2026" /></div>
+                  </div>`
+                : ''
+            }
             <div class="input-group">
               <label class="input-label">Telefone</label>
               <div class="input-box"><input id="ficha-tel" type="text" value="${escapeHtml(m.telefone || '')}" /></div>
@@ -555,8 +613,12 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
 
       root.querySelector('#ficha-dados-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        const submitBtn = e.target.querySelector('button[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
         const res = await supabaseService.saveMediumDetails(m.id, {
           nome: root.querySelector('#ficha-nome').value.trim(),
+          email: root.querySelector('#ficha-email')?.value.trim() || '',
+          senhaInicial: root.querySelector('#ficha-senha-inicial')?.value.trim() || '',
           telefone: root.querySelector('#ficha-tel').value.trim(),
           funcao: root.querySelector('#ficha-funcao').value.trim(),
           valorPadrao: Number(root.querySelector('#ficha-valor').value || 100),
@@ -567,13 +629,20 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
             guiaChefe: root.querySelector('#ficha-guia').value.trim()
           }
         });
+        if (submitBtn) submitBtn.disabled = false;
         if (!res.ok) {
           showToast(`Erro ao salvar: ${res.error}`);
           return;
         }
         close();
         router.render();
-        showToast('Ficha do médium atualizada!');
+        if (res.credentials) {
+          showCredentialsModal(m.nome, res.credentials);
+        } else if (res.localOnlyWarning) {
+          showToast('Ficha salva localmente. Informe e-mail e senha na ficha para ativar o login.');
+        } else {
+          showToast('Ficha do médium atualizada!');
+        }
       });
 
       root.querySelector('#ficha-obrigacao-form')?.addEventListener('submit', async (e) => {
@@ -729,51 +798,76 @@ export function bindMediunsEvents(container) {
   });
 
   container.querySelector('#btn-new-medium')?.addEventListener('click', () => {
+    const defaultPass = `Tupta@${Math.floor(1000 + Math.random() * 9000)}`;
     openModal({
       title: 'Novo Cadastro na Corrente',
       bodyHtml: `
         <form id="new-medium-form" class="login-form">
           <div class="input-group">
-            <label class="input-label">Nome completo</label>
+            <label class="input-label">Nome completo *</label>
             <div class="input-box"><input id="nm-nome" type="text" required /></div>
           </div>
           <div class="input-group">
-            <label class="input-label">E-mail</label>
-            <div class="input-box"><input id="nm-email" type="email" /></div>
+            <label class="input-label">E-mail de Acesso (gera login no app) *</label>
+            <div class="input-box"><input id="nm-email" type="email" required placeholder="medium@email.com" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Senha Inicial de Acesso *</label>
+            <div class="input-box"><input id="nm-senha" type="text" minlength="6" required value="${defaultPass}" /></div>
           </div>
           <div class="input-group">
             <label class="input-label">Telefone</label>
             <div class="input-box"><input id="nm-tel" type="tel" /></div>
           </div>
-          <div class="input-group">
-            <label class="input-label">Tipo na Casa</label>
-            <div class="input-box">
-              <select id="nm-role">
-                <option value="pre_medium">Pré-Médium</option>
-                <option value="medium">Médium Ativo</option>
-              </select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            <div class="input-group">
+              <label class="input-label">Tipo na Casa</label>
+              <div class="input-box">
+                <select id="nm-role">
+                  <option value="pre_medium">Pré-Médium</option>
+                  <option value="medium">Médium Ativo</option>
+                </select>
+              </div>
+            </div>
+            <div class="input-group">
+              <label class="input-label">Mensalidade (R$)</label>
+              <div class="input-box"><input id="nm-valor" type="number" step="0.01" value="100" /></div>
             </div>
           </div>
           <div class="input-group">
             <label class="input-label">Função</label>
             <div class="input-box"><input id="nm-funcao" type="text" value="Médium em Desenvolvimento" /></div>
           </div>
-          <button type="submit" class="btn-primary btn-primary--centered">Cadastrar</button>
+          <button type="submit" class="btn-primary btn-primary--centered">Cadastrar e Gerar Acesso</button>
         </form>
       `,
       onMount: (root, close) => {
         root.querySelector('#new-medium-form')?.addEventListener('submit', async (e) => {
           e.preventDefault();
-          await supabaseService.addMediumLocalOrPre({
-            nome: root.querySelector('#nm-nome').value,
+          const btn = e.target.querySelector('button[type="submit"]');
+          if (btn) btn.disabled = true;
+          const nome = root.querySelector('#nm-nome').value.trim();
+          const res = await supabaseService.addMediumLocalOrPre({
+            nome,
             email: root.querySelector('#nm-email').value,
+            senha: root.querySelector('#nm-senha').value,
             telefone: root.querySelector('#nm-tel').value,
             role: root.querySelector('#nm-role').value,
+            valorPadrao: Number(root.querySelector('#nm-valor').value || 100),
             funcao: root.querySelector('#nm-funcao').value
           });
+          if (btn) btn.disabled = false;
+          if (!res.ok) {
+            showToast(`Erro: ${res.error}`);
+            return;
+          }
           close();
           router.render();
-          showToast('Cadastro adicionado!');
+          if (res.credentials) {
+            showCredentialsModal(nome, res.credentials);
+          } else {
+            showToast('Cadastro adicionado!');
+          }
         });
       }
     });

@@ -32,3 +32,20 @@ export const supabase = isSupabaseConfigured()
 export function getSupabaseClient() {
   return supabase;
 }
+
+/**
+ * Cliente isolado (sem persistência de sessão) usado pela Direção
+ * para provisionar conta Auth (e-mail/senha) de um novo médium
+ * sem desconectar o administrador logado.
+ */
+export function createIsolatedAuthClient() {
+  if (!isSupabaseConfigured()) return null;
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      storageKey: `tupta-provision-${Date.now()}`
+    }
+  });
+}

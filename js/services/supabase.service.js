@@ -1,4 +1,18 @@
-import { getSupabaseClient, isSupabaseConfigured } from '../supabase-config.js';
+import { getSupabaseClient, isSupabaseConfigured, createIsolatedAuthClient } from '../supabase-config.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isValidUuid(val) {
+  return UUID_REGEX.test(String(val || '').trim());
+}
+
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  let pass = 'Tupta@';
+  for (let i = 0; i < 6; i += 1) {
+    pass += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return pass;
+}
 import { store } from '../store.js';
 
 function mapProfileToMedium(p) {
@@ -346,7 +360,7 @@ export const supabaseService = {
 
     const nextStatus = target.status === 'ativo' ? 'inativo' : 'ativo';
     const client = getSupabaseClient();
-    if (client) {
+    if (client && isValidUuid(mediumId)) {
       const { error } = await client
         .from('profiles')
         .update({ status: nextStatus })
@@ -363,51 +377,253 @@ export const supabaseService = {
     return { ok: true, status: nextStatus };
   },
 
+  async provisionMediumAuthAccess(mediumId, { email, password }) {
+    const target = store.state.mediums.find((m) => m.id === mediumId);
+    if (!target) return { ok: false, error: 'Médium não encontrado.' };
+
+    const cleanEmail = (email || target.email || '').trim().toLowerCase();
+    const cleanPass = (password || '').trim() || generateTempPassword();
+    if (!cleanEmail) {
+      return { ok: false, error: 'Informe um e-mail válido para gerar o acesso.' };
+    }
+    if (cleanPass.length < 6) {
+      return { ok: false, error: 'A senha deve ter no mínimo 6 caracteres.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      target.email = cleanEmail;
+      target.pendingAuthInvite = false;
+      store.save();
+      return { ok: true, email: cleanEmail, password: cleanPass, id: target.id, localOnly: true };
+    }
+
+    const isoClient = createIsolatedAuthClient();
+    const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
+      email: cleanEmail,
+      password: cleanPass,
+      options: {
+        data: {
+          nome: target.nome,
+          telefone: target.telefone || ''
+        }
+      }
+    });
+
+    if (signUpErr) {
+      return { ok: false, error: `Falha ao criar login no Supabase Auth: ${signUpErr.message}` };
+    }
+
+    const newUid = signUpData?.user?.id;
+    if (!newUid || !isValidUuid(newUid)) {
+      return {
+        ok: false,
+        error: 'E-mail já cadastrado ou aguardando confirmação no Supabase Auth.'
+      };
+    }
+
+    const { error: profErr } = await client.from('profiles').upsert({
+      id: newUid,
+      nome: target.nome,
+      email: cleanEmail,
+      telefone: target.telefone || '',
+      role: target.role || 'pre_medium',
+      status: target.status || 'ativo',
+      funcao_casa: target.funcao || 'Médium em Desenvolvimento',
+      valor_mensalidade: Number(target.valorPadrao || 100),
+      vencimento_dia: Number(target.vencimentoDia || 10),
+      orixas_guias: target.orixas_guias || {}
+    });
+
+    if (profErr) {
+      return { ok: false, error: `Usuário criado, mas falhou ao gravar perfil: ${profErr.message}` };
+    }
+
+    const oldId = target.id;
+    target.id = newUid;
+    target.email = cleanEmail;
+    target.pendingAuthInvite = false;
+
+    (store.state.barcos || []).forEach((b) => {
+      (b.participantes || []).forEach((p) => {
+        if (p.profile_id === oldId) p.profile_id = newUid;
+      });
+    });
+    (store.state.obrigacoes || []).forEach((o) => {
+      if (o.medium_id === oldId) o.medium_id = newUid;
+    });
+
+    store.recomputeAdminStats();
+    store.save();
+    return {
+      ok: true,
+      id: newUid,
+      email: cleanEmail,
+      password: cleanPass,
+      needsEmailConfirm: !signUpData?.session
+    };
+  },
+
   async saveMediumDetails(mediumId, updates) {
     const target = store.state.mediums.find((m) => m.id === mediumId);
     if (!target) return { ok: false, error: 'Médium não encontrado.' };
 
     const client = getSupabaseClient();
+    const cleanEmail = (updates.email ?? target.email ?? '').trim().toLowerCase();
+
     if (client) {
-      const { error } = await client
-        .from('profiles')
-        .update({
-          nome: updates.nome,
-          telefone: updates.telefone,
-          funcao_casa: updates.funcao,
-          valor_mensalidade: Number(updates.valorPadrao || 100),
-          vencimento_dia: Number(updates.vencimentoDia || 10),
-          orixas_guias: updates.orixas_guias || target.orixas_guias || {}
-        })
-        .eq('id', mediumId);
-      if (error) return { ok: false, error: error.message };
+      if (isValidUuid(mediumId)) {
+        const { error } = await client
+          .from('profiles')
+          .update({
+            nome: updates.nome,
+            email: cleanEmail || null,
+            telefone: updates.telefone,
+            funcao_casa: updates.funcao,
+            valor_mensalidade: Number(updates.valorPadrao || 100),
+            vencimento_dia: Number(updates.vencimentoDia || 10),
+            orixas_guias: updates.orixas_guias || target.orixas_guias || {}
+          })
+          .eq('id', mediumId);
+        if (error) return { ok: false, error: error.message };
+      } else {
+        Object.assign(target, { ...updates, email: cleanEmail });
+        if (cleanEmail && updates.senhaInicial) {
+          const prov = await this.provisionMediumAuthAccess(mediumId, {
+            email: cleanEmail,
+            password: updates.senhaInicial
+          });
+          if (!prov.ok) return prov;
+          return { ok: true, credentials: prov };
+        }
+        store.save();
+        return { ok: true, localOnlyWarning: true };
+      }
     }
 
-    Object.assign(target, updates);
+    Object.assign(target, { ...updates, email: cleanEmail });
     store.save();
     return { ok: true };
   },
 
-  async addMediumLocalOrPre({ nome, email, telefone, funcao, role = 'pre_medium', valorPadrao = 100 }) {
+  async addMediumLocalOrPre({
+    nome,
+    email,
+    senha,
+    telefone,
+    funcao,
+    role = 'pre_medium',
+    valorPadrao = 100,
+    vencimentoDia = 10
+  }) {
+    const cleanNome = (nome || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanTel = (telefone || '').trim();
+    const cleanFuncao =
+      (funcao || '').trim() || (role === 'pre_medium' ? 'Pré-Médium' : 'Médium de Corrente');
+    const client = getSupabaseClient();
+
+    if (client && cleanEmail) {
+      const passwordToUse = (senha || '').trim() || generateTempPassword();
+      if (passwordToUse.length < 6) {
+        return { ok: false, error: 'A senha de acesso deve ter pelo menos 6 caracteres.' };
+      }
+
+      const isoClient = createIsolatedAuthClient();
+      const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
+        email: cleanEmail,
+        password: passwordToUse,
+        options: {
+          data: {
+            nome: cleanNome,
+            telefone: cleanTel
+          }
+        }
+      });
+
+      if (signUpErr) {
+        return { ok: false, error: `Erro ao criar usuário de acesso: ${signUpErr.message}` };
+      }
+
+      const newUid = signUpData?.user?.id;
+      if (!newUid || !isValidUuid(newUid)) {
+        return {
+          ok: false,
+          error: 'Não foi possível obter o UUID do usuário no Supabase Auth (verifique se o e-mail já existe).'
+        };
+      }
+
+      const { error: profErr } = await client.from('profiles').upsert({
+        id: newUid,
+        nome: cleanNome,
+        email: cleanEmail,
+        telefone: cleanTel,
+        role,
+        status: 'ativo',
+        funcao_casa: cleanFuncao,
+        orixas_guias: {},
+        diario_espiritual: '',
+        valor_mensalidade: Number(valorPadrao || 100),
+        vencimento_dia: Number(vencimentoDia || 10)
+      });
+
+      if (profErr) {
+        return { ok: false, error: `Erro ao gravar perfil no banco: ${profErr.message}` };
+      }
+
+      const item = {
+        id: newUid,
+        nome: cleanNome,
+        email: cleanEmail,
+        telefone: cleanTel,
+        data_nascimento: '',
+        sexo: '',
+        role,
+        status: 'ativo',
+        funcao: cleanFuncao,
+        orixas_guias: {},
+        diario_espiritual: '',
+        valorPadrao: Number(valorPadrao || 100),
+        vencimentoDia: Number(vencimentoDia || 10)
+      };
+      store.state.mediums.unshift(item);
+      store.recomputeAdminStats();
+      store.save();
+      return {
+        ok: true,
+        item,
+        credentials: {
+          email: cleanEmail,
+          password: passwordToUse,
+          needsEmailConfirm: !signUpData?.session
+        }
+      };
+    }
+
     const item = {
       id: `med-${Date.now()}`,
-      nome: nome.trim(),
-      email: (email || '').trim(),
-      telefone: (telefone || '').trim(),
+      nome: cleanNome,
+      email: cleanEmail,
+      telefone: cleanTel,
       data_nascimento: '',
       sexo: '',
       role,
       status: 'ativo',
-      funcao: funcao.trim() || (role === 'pre_medium' ? 'Pré-Médium' : 'Médium de Corrente'),
+      funcao: cleanFuncao,
       orixas_guias: {},
       diario_espiritual: '',
       valorPadrao: Number(valorPadrao || 100),
-      vencimentoDia: 10
+      vencimentoDia: Number(vencimentoDia || 10),
+      pendingAuthInvite: Boolean(client)
     };
     store.state.mediums.unshift(item);
     store.recomputeAdminStats();
     store.save();
-    return { ok: true, item };
+    return {
+      ok: true,
+      item,
+      localOnly: Boolean(client)
+    };
   },
 
   async createObrigacao({ medium_id, tipo, data_realizacao, observacoes }) {
@@ -422,7 +638,7 @@ export const supabaseService = {
       created_at: new Date().toISOString()
     };
 
-    if (client) {
+    if (client && isValidUuid(medium_id)) {
       const { data, error } = await client
         .from('obrigacoes')
         .insert({
@@ -598,7 +814,7 @@ export const supabaseService = {
     }
 
     const client = getSupabaseClient();
-    if (client) {
+    if (client && isValidUuid(mediumId)) {
       if (liberar) {
         const { data, error } = await client
           .from('apostilas_liberacoes')
