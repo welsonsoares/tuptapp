@@ -1374,6 +1374,89 @@ export const supabaseService = {
     return { ok: true };
   },
 
+  async triggerLocalSystemNotification({ title, body, url = './index.html' }) {
+    if (!store.state.pushEnabled || !('Notification' in window) || Notification.permission !== 'granted') {
+      return false;
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification(title, {
+          body,
+          icon: './assets/logo-tupta.svg',
+          badge: './assets/logo-tupta.svg',
+          data: { url }
+        });
+        return true;
+      }
+      new Notification(title, { body, icon: './assets/logo-tupta.svg' });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  async dispatchNotification({ destinatarioId = null, categoria = 'geral', titulo, mensagem, rotaDestino = 'medium-home', sendPush = true }) {
+    const record = store.adicionarNotificacaoApp({
+      destinatarioId,
+      categoria,
+      titulo,
+      mensagem,
+      rotaDestino
+    });
+    if (!record) return { ok: false, error: 'Preencha título e mensagem da notificação.' };
+
+    const client = getSupabaseClient();
+    if (client) {
+      try {
+        await client.from('notificacoes_app').insert({
+          destinatario_id: destinatarioId,
+          categoria,
+          titulo: record.titulo,
+          mensagem: record.mensagem,
+          rota_destino: rotaDestino,
+          lida: false
+        });
+      } catch (err) {
+        console.warn('Falha ao persistir notificação no Supabase:', err);
+      }
+    }
+
+    if (sendPush) {
+      await this.triggerLocalSystemNotification({
+        title: `TUPTA — ${record.titulo}`,
+        body: record.mensagem
+      });
+    }
+    return { ok: true, record };
+  },
+
+  async saveReminderRule(chave, patch) {
+    const updated = store.atualizarRegraLembrete(chave, patch);
+    if (!updated) return { ok: false, error: 'Regra de lembrete não encontrada.' };
+    const client = getSupabaseClient();
+    const user = store.state.user;
+    if (client && user) {
+      try {
+        await client.from('lembretes_regras').upsert(
+          {
+            chave: updated.chave,
+            titulo: updated.titulo,
+            descricao: updated.descricao,
+            antecedencia_dias: Number(updated.antecedenciaDias ?? 1),
+            ativo: Boolean(updated.ativo),
+            updated_by: user.uid,
+            updated_at: new Date().toISOString()
+          },
+          { onConflict: 'chave' }
+        );
+      } catch (err) {
+        console.warn('Falha ao salvar regra de lembrete no Supabase:', err);
+      }
+    }
+    return { ok: true, rule: updated };
+  },
+
   async savePresencaGira(payload) {
     const record = store.registrarPresencaGira(payload);
     if (!record) return { ok: false, error: 'Dados inválidos para registro de presença.' };

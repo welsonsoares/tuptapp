@@ -190,6 +190,7 @@ async function bootstrap() {
       const sessionRes = await store.loadSessionFromSupabase();
       if (sessionRes.status === 'authenticated') {
         await supabaseService.syncAuthenticatedData();
+        store.executarVerificacaoLembretesAutomaticos();
       } else {
         if (sessionRes.status === 'inactive') {
           setAuthNotice(sessionRes.message);
@@ -201,6 +202,9 @@ async function bootstrap() {
     }
   }
 
+  if (store.state.user) {
+    store.executarVerificacaoLembretesAutomaticos();
+  }
   router.init(renderScreen);
   if (isSupabaseConfigured() && !store.state.user && window.location.hash.includes('type=recovery')) {
     openPasswordRecoveryModal();

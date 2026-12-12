@@ -131,6 +131,54 @@ const initialSeed = {
     }
   ],
   pushEnabled: false,
+  notificacoesApp: [
+    {
+      id: 'notif-1',
+      destinatarioId: null,
+      categoria: 'gira',
+      titulo: 'Lembrete de Gira e Escala',
+      mensagem: 'Confira sua escala de trabalho e prepare seu banho de firmeza antes da gira.',
+      rotaDestino: 'calendar',
+      lida: false,
+      criadoEm: 'Hoje'
+    },
+    {
+      id: 'notif-2',
+      destinatarioId: null,
+      categoria: 'mensalidade',
+      titulo: 'Vencimento da Mensalidade',
+      mensagem: 'O vencimento regular da mensalidade da casa ocorre todo dia 10. Evite atrasos.',
+      rotaDestino: 'fee-details',
+      lida: false,
+      criadoEm: 'Automático'
+    }
+  ],
+  lembretesRegras: [
+    {
+      id: 'regra-mensalidade',
+      chave: 'mensalidade_vencimento',
+      titulo: 'Aviso de Vencimento de Mensalidade',
+      descricao: 'Notifica médiuns ativos com mensalidade em aberto antes e no dia do vencimento.',
+      antecedenciaDias: 3,
+      ativo: true
+    },
+    {
+      id: 'regra-gira',
+      chave: 'gira_escala_proxima',
+      titulo: 'Lembrete de Gira & Escala de Trabalho',
+      descricao: 'Envia alerta automático antes das giras confirmadas no calendário da casa.',
+      antecedenciaDias: 1,
+      ativo: true
+    },
+    {
+      id: 'regra-comunicado',
+      chave: 'comunicado_push',
+      titulo: 'Push Imediato em Novos Comunicados',
+      descricao: 'Dispara notificação local/push sempre que a direção publica um novo comunicado.',
+      antecedenciaDias: 0,
+      ativo: true
+    }
+  ],
   houseConfig: {
     pixKey: 'pix@tupta.org.br',
     pixBeneficiario: 'Tenda de Umbanda Pai Tomé das Almas',
@@ -637,6 +685,8 @@ function loadState() {
       ...parsed,
       houseConfig: cloneData(initialSeed.houseConfig),
       adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) },
+      notificacoesApp: Array.isArray(parsed.notificacoesApp) ? parsed.notificacoesApp : cloneData(initialSeed.notificacoesApp),
+      lembretesRegras: Array.isArray(parsed.lembretesRegras) ? parsed.lembretesRegras : cloneData(initialSeed.lembretesRegras),
       presencaGiras: Array.isArray(parsed.presencaGiras) ? parsed.presencaGiras : cloneData(initialSeed.presencaGiras),
       banhoErvas: Array.isArray(parsed.banhoErvas) ? parsed.banhoErvas : cloneData(initialSeed.banhoErvas),
       conciliacaoHashes: Array.isArray(parsed.conciliacaoHashes) ? parsed.conciliacaoHashes : [],
@@ -668,6 +718,111 @@ export const store = {
       // Ignora erro de quota se armazenamento estiver restrito
     }
     this.listeners.forEach((fn) => fn(this.state));
+  },
+
+  getUnreadNotificationsCount() {
+    const uid = this.state.user?.uid;
+    return (this.state.notificacoesApp || []).filter(
+      (n) => !n.lida && (!n.destinatarioId || n.destinatarioId === uid)
+    ).length;
+  },
+
+  adicionarNotificacaoApp({ destinatarioId = null, categoria = 'geral', titulo, mensagem, rotaDestino = 'medium-home' }) {
+    if (!(titulo || '').trim() || !(mensagem || '').trim()) return null;
+    const item = {
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      destinatarioId,
+      categoria,
+      titulo: titulo.trim(),
+      mensagem: mensagem.trim(),
+      rotaDestino,
+      lida: false,
+      criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    };
+    this.state.notificacoesApp.unshift(item);
+    this.save();
+    return item;
+  },
+
+  marcarNotificacaoLida(id) {
+    const item = (this.state.notificacoesApp || []).find((n) => n.id === id);
+    if (!item) return;
+    item.lida = true;
+    this.save();
+  },
+
+  marcarTodasNotificacoesLidas() {
+    const uid = this.state.user?.uid;
+    (this.state.notificacoesApp || []).forEach((n) => {
+      if (!n.destinatarioId || n.destinatarioId === uid) n.lida = true;
+    });
+    this.save();
+  },
+
+  atualizarRegraLembrete(chave, patch = {}) {
+    const regra = (this.state.lembretesRegras || []).find((r) => r.chave === chave);
+    if (!regra) return null;
+    Object.assign(regra, patch);
+    this.save();
+    return regra;
+  },
+
+  executarVerificacaoLembretesAutomaticos() {
+    const hoje = new Date();
+    const hojeIso = hoje.toISOString().slice(0, 10);
+    const keyExecuted = `tupta_auto_rem_${hojeIso}`;
+    try {
+      if (sessionStorage.getItem(keyExecuted)) return 0;
+      sessionStorage.setItem(keyExecuted, '1');
+    } catch {
+      // ignora restrição de storage
+    }
+
+    let gerados = 0;
+    const regras = this.state.lembretesRegras || [];
+
+    // 1. Regra de Mensalidade Pendente
+    const regraMens = regras.find((r) => r.chave === 'mensalidade_vencimento');
+    if (regraMens?.ativo) {
+      const comp = this.state.selectedCompetencia || '2026-11';
+      const fee = this.state.mensalidades?.[comp];
+      if (fee && Number(fee.valorPago || 0) < Number(fee.valorTotal || 100)) {
+        const diaVenc = Number(fee.vencimentoDia || 10);
+        const diffDias = diaVenc - hoje.getDate();
+        if (diffDias <= Number(regraMens.antecedenciaDias ?? 3)) {
+          this.adicionarNotificacaoApp({
+            categoria: 'mensalidade',
+            titulo: diffDias < 0 ? 'Mensalidade em Atraso' : 'Lembrete: Mensalidade Próxima do Vencimento',
+            mensagem: `Competência ${comp} com saldo em aberto (vencimento dia ${diaVenc}). Clique para anexar comprovante Pix.`,
+            rotaDestino: 'fee-details'
+          });
+          gerados += 1;
+        }
+      }
+    }
+
+    // 2. Regra de Próxima Gira no Calendário
+    const regraGira = regras.find((r) => r.chave === 'gira_escala_proxima');
+    if (regraGira?.ativo) {
+      const ant = Number(regraGira.antecedenciaDias ?? 1);
+      const proxEvento = (this.state.eventos || []).find((ev) => {
+        if (!ev.data) return false;
+        const dtEv = new Date(`${ev.data}T12:00:00`);
+        const diff = Math.round((dtEv - hoje) / 86400000);
+        return diff >= 0 && diff <= ant;
+      });
+      if (proxEvento) {
+        this.adicionarNotificacaoApp({
+          categoria: 'gira',
+          titulo: `Lembrete de Gira: ${proxEvento.titulo}`,
+          mensagem: `Gira programada para ${proxEvento.data} às ${proxEvento.horario || '19:30'}. Confira a escala da casa.`,
+          rotaDestino: 'calendar'
+        });
+        gerados += 1;
+      }
+    }
+
+    return gerados;
   },
 
   registrarPresencaGira({ dataGira, tituloGira, mediumId, status = 'presente', justificativa = '' }) {

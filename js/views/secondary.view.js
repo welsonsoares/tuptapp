@@ -641,6 +641,76 @@ export function renderMenuView() {
           <span>${icons.bell}</span>
         </button>
       </div>
+
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 class="section-title" style="margin:0">
+            <span class="section-title-left">${icons.bell} Central de Notificações &amp; Lembretes (${store.getUnreadNotificationsCount()} novas)</span>
+          </h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn-chip" id="btn-mark-all-notifs">Marcar lidas</button>
+            ${
+              isAdmin
+                ? `<button type="button" class="btn-chip btn-chip--primary" id="btn-dispatch-push">${icons.plus} Disparar Aviso Push</button>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <div class="list-stack" style="gap:8px">
+          ${(store.state.notificacoesApp || [])
+            .filter((n) => !n.destinatarioId || n.destinatarioId === store.state.user?.uid)
+            .slice(0, 8)
+            .map(
+              (n) => `
+              <div class="card-soft" style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-left:4px solid ${n.lida ? 'var(--border-soft)' : 'var(--brand-gold)'}">
+                <div style="flex:1">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <strong>${escapeHtml(n.titulo)}</strong>
+                    ${!n.lida ? '<span class="badge badge--gold">Nova</span>' : ''}
+                    <span class="text-muted" style="font-size:0.72rem">• ${escapeHtml(n.criadoEm || '')}</span>
+                  </div>
+                  <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(n.mensagem)}</p>
+                </div>
+                <div style="display:flex;gap:6px;flex-shrink:0">
+                  ${
+                    n.rotaDestino
+                      ? `<button type="button" class="btn-chip" data-notif-open="${escapeHtml(n.id)}:${escapeHtml(n.rotaDestino)}">Abrir</button>`
+                      : ''
+                  }
+                </div>
+              </div>
+            `
+            )
+            .join('')}
+        </div>
+
+        ${
+          isAdmin
+            ? `<div style="border-top:1px solid var(--border-soft);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <strong style="font-size:0.88rem">Regras de Lembretes Automáticos da Casa</strong>
+                  <button type="button" class="btn-chip" id="btn-run-auto-reminders">Executar Verificação Agora</button>
+                </div>
+                ${(store.state.lembretesRegras || [])
+                  .map(
+                    (r) => `
+                    <div class="card-soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                      <div>
+                        <strong>${escapeHtml(r.titulo)}</strong>
+                        <div class="text-muted" style="font-size:0.76rem">${escapeHtml(r.descricao)} (${r.antecedenciaDias === 0 ? 'Imediato' : `${r.antecedenciaDias} dia(s) antes`})</div>
+                      </div>
+                      <button type="button" class="btn-chip ${r.ativo ? 'btn-chip--success' : ''}" data-toggle-regra="${escapeHtml(r.chave)}">
+                        ${r.ativo ? 'Ativo ✓' : 'Pausado'}
+                      </button>
+                    </div>
+                  `
+                  )
+                  .join('')}
+              </div>`
+            : ''
+        }
+      </div>
       <button type="button" class="btn-secondary" data-action="logout">Sair do aplicativo</button>
     </div>
   `;
@@ -817,6 +887,110 @@ export function bindSecondaryEvents(container) {
       }
       router.render();
       showToast('Anotação removida.');
+    });
+  });
+
+  container.querySelector('#btn-mark-all-notifs')?.addEventListener('click', () => {
+    store.marcarTodasNotificacoesLidas();
+    showToast('Todas as notificações foram marcadas como lidas.');
+    router.render();
+  });
+
+  container.querySelectorAll('[data-notif-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [id, rota] = btn.dataset.notifOpen.split(':');
+      store.marcarNotificacaoLida(id);
+      if (rota) router.navigate(rota);
+      else router.render();
+    });
+  });
+
+  container.querySelector('#btn-run-auto-reminders')?.addEventListener('click', async () => {
+    try {
+      sessionStorage.removeItem(`tupta_auto_rem_${new Date().toISOString().slice(0, 10)}`);
+    } catch {
+      // ignora
+    }
+    const count = store.executarVerificacaoLembretesAutomaticos();
+    if (count > 0) {
+      await supabaseService.triggerLocalSystemNotification({
+        title: 'TUPTA — Lembretes Automáticos',
+        body: `${count} lembrete(s) verificado(s) e atualizado(s) na sua central.`
+      });
+      showToast(`${count} lembrete(s) gerado(s) com sucesso!`);
+    } else {
+      showToast('Nenhum lembrete pendente para hoje.');
+    }
+    router.render();
+  });
+
+  container.querySelectorAll('[data-toggle-regra]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const chave = btn.dataset.toggleRegra;
+      const atual = (store.state.lembretesRegras || []).find((r) => r.chave === chave);
+      if (!atual) return;
+      await supabaseService.saveReminderRule(chave, { ativo: !atual.ativo });
+      showToast(`Regra "${atual.titulo}" ${!atual.ativo ? 'ativada' : 'pausada'}.`);
+      router.render();
+    });
+  });
+
+  container.querySelector('#btn-dispatch-push')?.addEventListener('click', () => {
+    openModal({
+      title: 'Disparar Notificação Push & Aviso Geral',
+      bodyHtml: `
+        <form id="form-dispatch-push" class="login-form">
+          <div class="input-group">
+            <label class="input-label">Categoria *</label>
+            <div class="input-box">
+              <select id="push-cat">
+                <option value="gira">Gira &amp; Escala</option>
+                <option value="mensalidade">Mensalidade &amp; Tesouraria</option>
+                <option value="comunicado">Comunicado Geral</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Título da Notificação *</label>
+            <div class="input-box"><input id="push-titulo" type="text" required placeholder="Ex.: Gira de Pretos Velhos neste sábado" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Mensagem *</label>
+            <div class="input-box input-box--textarea"><textarea id="push-msg" required placeholder="Texto curto que aparecerá no celular e na central..."></textarea></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Tela de Destino ao Clicar</label>
+            <div class="input-box">
+              <select id="push-rota">
+                <option value="calendar">Calendário da Casa</option>
+                <option value="fee-details">Detalhes da Mensalidade</option>
+                <option value="fila-gira">Fila de Consulentes</option>
+                <option value="comunicados">Comunicados</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" class="btn-primary btn-primary--centered">Enviar Notificação Agora</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#form-dispatch-push')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.dispatchNotification({
+            categoria: root.querySelector('#push-cat')?.value || 'geral',
+            titulo: root.querySelector('#push-titulo')?.value || '',
+            mensagem: root.querySelector('#push-msg')?.value || '',
+            rotaDestino: root.querySelector('#push-rota')?.value || 'calendar',
+            sendPush: true
+          });
+          if (!res.ok) {
+            showToast(res.error || 'Falha ao enviar.');
+            return;
+          }
+          close();
+          showToast('Notificação enviada para a central e push local!');
+          router.render();
+        });
+      }
     });
   });
 

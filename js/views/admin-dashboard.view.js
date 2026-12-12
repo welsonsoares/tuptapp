@@ -67,9 +67,9 @@ export function renderAdminDashboardView() {
           <span>Canal Direção ${store.getUnreadDirectionRepliesCount() > 0 ? `(${store.getUnreadDirectionRepliesCount()})` : ''}</span>
         </button>
 
-        <button type="button" class="quick-tile" data-go="apostila">
-          <span class="quick-tile-icon">${icons.book}</span>
-          <span>Apostilas &amp; Caixa</span>
+        <button type="button" class="quick-tile" data-go="menu">
+          <span class="quick-tile-icon">${icons.bell}</span>
+          <span>Push &amp; Lembretes (${store.getUnreadNotificationsCount()})</span>
         </button>
       </div>
     </div>

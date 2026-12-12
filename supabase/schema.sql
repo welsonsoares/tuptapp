@@ -1109,3 +1109,62 @@ CREATE POLICY "banhos_admin_all"
   TO authenticated
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+-- 7.10 Central de Notificações In-App, Web Push e Lembretes Automáticos (TUPTA-28 / Bloco 2C)
+CREATE TABLE IF NOT EXISTS public.notificacoes_app (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  destinatario_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE,
+  categoria text NOT NULL DEFAULT 'geral' CHECK (categoria IN ('mensalidade', 'gira', 'escala', 'comunicado', 'geral')),
+  titulo text NOT NULL,
+  mensagem text NOT NULL,
+  rota_destino text DEFAULT 'medium-home',
+  lida boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.notificacoes_app ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "notificacoes_select_own_or_broadcast" ON public.notificacoes_app;
+CREATE POLICY "notificacoes_select_own_or_broadcast"
+  ON public.notificacoes_app FOR SELECT
+  TO authenticated
+  USING (destinatario_id IS NULL OR destinatario_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "notificacoes_update_own" ON public.notificacoes_app;
+CREATE POLICY "notificacoes_update_own"
+  ON public.notificacoes_app FOR UPDATE
+  TO authenticated
+  USING (destinatario_id = auth.uid() OR public.is_admin())
+  WITH CHECK (destinatario_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "notificacoes_admin_insert" ON public.notificacoes_app;
+CREATE POLICY "notificacoes_admin_insert"
+  ON public.notificacoes_app FOR INSERT
+  TO authenticated
+  WITH CHECK (public.is_admin());
+
+CREATE TABLE IF NOT EXISTS public.lembretes_regras (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  chave text UNIQUE NOT NULL,
+  titulo text NOT NULL,
+  descricao text NOT NULL,
+  antecedencia_dias integer NOT NULL DEFAULT 3,
+  ativo boolean NOT NULL DEFAULT true,
+  updated_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.lembretes_regras ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "lembretes_regras_select_auth" ON public.lembretes_regras;
+CREATE POLICY "lembretes_regras_select_auth"
+  ON public.lembretes_regras FOR SELECT
+  TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "lembretes_regras_admin_all" ON public.lembretes_regras;
+CREATE POLICY "lembretes_regras_admin_all"
+  ON public.lembretes_regras FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
