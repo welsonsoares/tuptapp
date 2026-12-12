@@ -1374,6 +1374,55 @@ export const supabaseService = {
     return { ok: true };
   },
 
+  async savePresencaGira(payload) {
+    const record = store.registrarPresencaGira(payload);
+    if (!record) return { ok: false, error: 'Dados inválidos para registro de presença.' };
+    const client = getSupabaseClient();
+    const user = store.state.user;
+    if (client && user) {
+      try {
+        await client.from('presenca_giras').upsert(
+          {
+            data_gira: record.dataGira,
+            titulo_gira: record.tituloGira,
+            medium_id: record.mediumId,
+            status: record.status,
+            justificativa: record.justificativa,
+            registrado_por: user.uid
+          },
+          { onConflict: 'data_gira,titulo_gira,medium_id' }
+        );
+      } catch (err) {
+        console.warn('Falha ao persistir presença no Supabase:', err);
+      }
+    }
+    return { ok: true, record };
+  },
+
+  async createBanhoErvas(payload) {
+    const record = store.adicionarBanhoErvas(payload);
+    if (!record) return { ok: false, error: 'Preencha nome, ervas e modo de preparo.' };
+    const client = getSupabaseClient();
+    const user = store.state.user;
+    if (client && user) {
+      try {
+        await client.from('banho_ervas_catalogo').insert({
+          nome: record.nome,
+          finalidade: record.finalidade,
+          orixas_linhas: record.orixasLinhas,
+          ervas: record.ervas,
+          preparo: record.preparo,
+          restricoes: record.restricoes,
+          visibilidade: record.visibilidade,
+          criado_por: user.uid
+        });
+      } catch (err) {
+        console.warn('Falha ao salvar banho/ervas no Supabase:', err);
+      }
+    }
+    return { ok: true, record };
+  },
+
   async saveFilaGiraSession(sessionData) {
     store.abrirSessaoFilaGira(sessionData);
     const client = getSupabaseClient();

@@ -498,6 +498,64 @@ const initialSeed = {
       descricao: 'Evento beneficente aberto à comunidade para arrecadação em prol do terreno próprio do TUPTA.'
     }
   ],
+  presencaGiras: [
+    {
+      id: 'pres-1',
+      dataGira: '2026-12-05',
+      tituloGira: 'Gira de Caboclos',
+      mediumId: 'med-1',
+      status: 'presente',
+      justificativa: ''
+    },
+    {
+      id: 'pres-2',
+      dataGira: '2026-12-05',
+      tituloGira: 'Gira de Caboclos',
+      mediumId: 'med-2',
+      status: 'presente',
+      justificativa: ''
+    },
+    {
+      id: 'pres-3',
+      dataGira: '2026-12-05',
+      tituloGira: 'Gira de Caboclos',
+      mediumId: 'med-3',
+      status: 'justificado',
+      justificativa: 'Viagem familiar comunicada à direção'
+    }
+  ],
+  banhoErvas: [
+    {
+      id: 'banho-1',
+      nome: 'Banho de Descarrego e Limpeza Profunda',
+      finalidade: 'descarrego',
+      orixasLinhas: 'Ogum • Pretos Velhos • Exu',
+      ervas: 'Arruda, Guiné, Espada-de-São-Jorge e Alecrim',
+      preparo: 'Macerar as ervas frescas em 2 litros de água morna, coar e despejar do pescoço para baixo após o banho higiênico.',
+      restricoes: 'Não jogar na cabeça (Ori). Evitar uso contínuo sem orientação.',
+      visibilidade: 'mediuns'
+    },
+    {
+      id: 'banho-2',
+      nome: 'Banho de Equilíbrio e Clareza Mental',
+      finalidade: 'equilibrio',
+      orixasLinhas: 'Oxalá • Iemanjá',
+      ervas: 'Alfazema, Boldo (Tapete-de-Oxalá) e Camomila',
+      preparo: 'Quinar o boldo em água natural e acrescentar infusão morna de alfazema e camomila. Pode ser banhado da cabeça aos pés.',
+      restricoes: 'Permitido no Ori (cabeça) por conter apenas ervas frias/mornas.',
+      visibilidade: 'publico'
+    },
+    {
+      id: 'banho-3',
+      nome: 'Banho de Firmeza e Vitalidade na Corrente',
+      finalidade: 'firmeza',
+      orixasLinhas: 'Oxóssi • Caboclos',
+      ervas: 'Samambaia, Folha de Louro, Alecrim e Manjericão',
+      preparo: 'Ferver levemente o louro, abafar com alecrim e manjericão frescos por 10 minutos, coar e banhar do pescoço para baixo.',
+      restricoes: 'Não jogar na cabeça (Ori).',
+      visibilidade: 'mediuns'
+    }
+  ],
   conciliacaoHashes: [],
   filaGira: {
     sessaoAtiva: {
@@ -579,6 +637,8 @@ function loadState() {
       ...parsed,
       houseConfig: cloneData(initialSeed.houseConfig),
       adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) },
+      presencaGiras: Array.isArray(parsed.presencaGiras) ? parsed.presencaGiras : cloneData(initialSeed.presencaGiras),
+      banhoErvas: Array.isArray(parsed.banhoErvas) ? parsed.banhoErvas : cloneData(initialSeed.banhoErvas),
       conciliacaoHashes: Array.isArray(parsed.conciliacaoHashes) ? parsed.conciliacaoHashes : [],
       filaGira: {
         ...cloneData(initialSeed.filaGira),
@@ -608,6 +668,54 @@ export const store = {
       // Ignora erro de quota se armazenamento estiver restrito
     }
     this.listeners.forEach((fn) => fn(this.state));
+  },
+
+  registrarPresencaGira({ dataGira, tituloGira, mediumId, status = 'presente', justificativa = '' }) {
+    if (!mediumId || !dataGira) return null;
+    const titulo = (tituloGira || 'Gira da Casa').trim();
+    const list = this.state.presencaGiras;
+    const existing = list.find(
+      (p) => p.dataGira === dataGira && p.tituloGira === titulo && p.mediumId === mediumId
+    );
+    if (existing) {
+      existing.status = status;
+      existing.justificativa = (justificativa || '').trim();
+      this.save();
+      return existing;
+    }
+    const item = {
+      id: `pres-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      dataGira,
+      tituloGira: titulo,
+      mediumId,
+      status,
+      justificativa: (justificativa || '').trim()
+    };
+    list.unshift(item);
+    this.save();
+    return item;
+  },
+
+  adicionarBanhoErvas({ nome, finalidade = 'equilibrio', orixasLinhas = '', ervas, preparo, restricoes = '', visibilidade = 'mediuns' }) {
+    if (!(nome || '').trim() || !(ervas || '').trim() || !(preparo || '').trim()) return null;
+    const item = {
+      id: `banho-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+      nome: nome.trim(),
+      finalidade,
+      orixasLinhas: orixasLinhas.trim(),
+      ervas: ervas.trim(),
+      preparo: preparo.trim(),
+      restricoes: restricoes.trim(),
+      visibilidade
+    };
+    this.state.banhoErvas.unshift(item);
+    this.save();
+    return item;
+  },
+
+  removerBanhoErvas(id) {
+    this.state.banhoErvas = this.state.banhoErvas.filter((b) => b.id !== id);
+    this.save();
   },
 
   abrirSessaoFilaGira({ titulo, data, limiteOnline = '19:30', limitePresencial = '20:00' }) {

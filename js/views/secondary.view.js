@@ -15,6 +15,15 @@ const OBRIGACAO_LABELS = {
 };
 
 let direcaoFilter = 'todos';
+let banhoFinalidadeFilter = 'todos';
+
+const FINALIDADE_LABELS = {
+  descarrego: 'Descarrego & Limpeza',
+  equilibrio: 'Equilíbrio & Ori',
+  firmeza: 'Firmeza & Vitalidade',
+  prosperidade: 'Prosperidade & Abertura'
+};
+
 
 export function renderComunicadosView() {
   const isActive = store.isActiveUser();
@@ -109,6 +118,51 @@ export function renderProfileView() {
           </div>
 
           <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <h2 class="section-title" style="margin:0">
+                <span class="section-title-left">${icons.sparkles} Guia de Banhos e Ervas de Axé</span>
+              </h2>
+              ${
+                user?.perfil === 'admin'
+                  ? `<button type="button" class="btn-chip btn-chip--primary" id="btn-novo-banho-ervas">${icons.plus} Novo Banho</button>`
+                  : ''
+              }
+            </div>
+            <div class="filter-tabs" role="tablist" aria-label="Filtrar banhos por finalidade">
+              <button type="button" class="filter-tab ${banhoFinalidadeFilter === 'todos' ? 'is-active' : ''}" data-banho-filter="todos">Todos</button>
+              <button type="button" class="filter-tab ${banhoFinalidadeFilter === 'descarrego' ? 'is-active' : ''}" data-banho-filter="descarrego">Descarrego</button>
+              <button type="button" class="filter-tab ${banhoFinalidadeFilter === 'equilibrio' ? 'is-active' : ''}" data-banho-filter="equilibrio">Equilíbrio</button>
+              <button type="button" class="filter-tab ${banhoFinalidadeFilter === 'firmeza' ? 'is-active' : ''}" data-banho-filter="firmeza">Firmeza</button>
+              <button type="button" class="filter-tab ${banhoFinalidadeFilter === 'prosperidade' ? 'is-active' : ''}" data-banho-filter="prosperidade">Prosperidade</button>
+            </div>
+            <div class="list-stack" style="gap:8px">
+              ${(store.state.banhoErvas || [])
+                .filter((b) => (b.visibilidade === 'publico' || isActive) && (banhoFinalidadeFilter === 'todos' || b.finalidade === banhoFinalidadeFilter))
+                .map(
+                  (b) => `
+                  <div class="card-soft" style="display:flex;flex-direction:column;gap:6px">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
+                      <div>
+                        <strong>${escapeHtml(b.nome)}</strong>
+                        <div class="text-muted" style="font-size:0.75rem">${escapeHtml(FINALIDADE_LABELS[b.finalidade] || b.finalidade)}${b.orixasLinhas ? ` • ${escapeHtml(b.orixasLinhas)}` : ''}</div>
+                      </div>
+                      ${
+                        user?.perfil === 'admin'
+                          ? `<button type="button" class="btn-chip btn-chip--danger" data-del-banho="${escapeHtml(b.id)}">Excluir</button>`
+                          : ''
+                      }
+                    </div>
+                    <div style="font-size:0.82rem"><strong>Ervas:</strong> ${escapeHtml(b.ervas)}</div>
+                    <div style="font-size:0.82rem"><strong>Preparo:</strong> ${escapeHtml(b.preparo)}</div>
+                    ${b.restricoes ? `<div style="font-size:0.78rem;color:var(--brand-brown-dark)"><strong>Fundamento / Cuidados:</strong> ${escapeHtml(b.restricoes)}</div>` : ''}
+                  </div>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+
+                    <div class="card" style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
               <h2 class="section-title" style="margin:0">
                 <span class="section-title-left">${icons.pen} Meu Diário Espiritual (Privado)</span>
@@ -657,6 +711,83 @@ export function bindSecondaryEvents(container) {
       await supabaseService.signOut();
       router.navigate('public-area', { resetHistory: true });
       showToast('Sessão encerrada.');
+    });
+  });
+
+  container.querySelectorAll('[data-banho-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      banhoFinalidadeFilter = btn.dataset.banhoFilter;
+      router.render();
+    });
+  });
+
+  container.querySelector('#btn-novo-banho-ervas')?.addEventListener('click', () => {
+    openModal({
+      title: 'Cadastrar Banho / Ervas de Axé',
+      bodyHtml: `
+        <form id="form-novo-banho-ervas" class="login-form">
+          <div class="input-group">
+            <label class="input-label">Nome do Banho *</label>
+            <div class="input-box"><input id="banho-nome" type="text" required placeholder="Ex.: Banho de Abertura de Caminhos" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Finalidade *</label>
+            <div class="input-box">
+              <select id="banho-finalidade">
+                <option value="descarrego">Descarrego &amp; Limpeza</option>
+                <option value="equilibrio">Equilíbrio &amp; Ori</option>
+                <option value="firmeza">Firmeza &amp; Vitalidade</option>
+                <option value="prosperidade">Prosperidade &amp; Abertura</option>
+              </select>
+            </div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Orixás / Linhas Relacionadas</label>
+            <div class="input-box"><input id="banho-orixas" type="text" placeholder="Ex.: Oxóssi • Caboclos" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Ervas Necessárias *</label>
+            <div class="input-box"><input id="banho-ervas" type="text" required placeholder="Ex.: Alecrim, Manjericão, Folha de Louro" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Modo de Preparo *</label>
+            <div class="input-box input-box--textarea"><textarea id="banho-preparo" required placeholder="Explique se é maceração ou infusão e se pode ir na cabeça (Ori)..."></textarea></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Cuidados / Restrições</label>
+            <div class="input-box"><input id="banho-restricoes" type="text" placeholder="Ex.: Não jogar na cabeça (Ori)" /></div>
+          </div>
+          <button type="submit" class="btn-primary btn-primary--centered">Salvar no Guia da Casa</button>
+        </form>
+      `,
+      onMount: (root, close) => {
+        root.querySelector('#form-novo-banho-ervas')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const res = await supabaseService.createBanhoErvas({
+            nome: root.querySelector('#banho-nome')?.value || '',
+            finalidade: root.querySelector('#banho-finalidade')?.value || 'equilibrio',
+            orixasLinhas: root.querySelector('#banho-orixas')?.value || '',
+            ervas: root.querySelector('#banho-ervas')?.value || '',
+            preparo: root.querySelector('#banho-preparo')?.value || '',
+            restricoes: root.querySelector('#banho-restricoes')?.value || ''
+          });
+          if (!res.ok) {
+            showToast(res.error || 'Erro ao cadastrar banho.');
+            return;
+          }
+          close();
+          showToast('Banho cadastrado no Guia da Casa!');
+          router.render();
+        });
+      }
+    });
+  });
+
+  container.querySelectorAll('[data-del-banho]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.removerBanhoErvas(btn.dataset.delBanho);
+      showToast('Banho removido do guia.');
+      router.render();
     });
   });
 

@@ -56,9 +56,9 @@ export function renderMediumHomeView() {
               <span>Apostila</span>
             </button>
 
-            <button type="button" class="quick-tile" data-go="calendar">
-              <span class="quick-tile-icon">${icons.calendar}</span>
-              <span>Calendário</span>
+            <button type="button" class="quick-tile" data-go="profile">
+              <span class="quick-tile-icon">${icons.sparkles}</span>
+              <span>Ervas &amp; Diário</span>
             </button>
 
             <button type="button" class="quick-tile" data-go="direcao">

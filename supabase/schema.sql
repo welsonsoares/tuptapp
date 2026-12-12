@@ -1052,3 +1052,60 @@ CREATE POLICY "fila_atend_admin_manage"
   TO authenticated
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+-- 7.8 Controle de Presença em Giras e Trabalhos (TUPTA-25)
+CREATE TABLE IF NOT EXISTS public.presenca_giras (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  data_gira date NOT NULL DEFAULT CURRENT_DATE,
+  titulo_gira text NOT NULL,
+  medium_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  status text NOT NULL DEFAULT 'presente' CHECK (status IN ('presente', 'justificado', 'falta')),
+  justificativa text DEFAULT '',
+  registrado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(data_gira, titulo_gira, medium_id)
+);
+
+ALTER TABLE public.presenca_giras ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "presenca_giras_select_own_or_admin" ON public.presenca_giras;
+CREATE POLICY "presenca_giras_select_own_or_admin"
+  ON public.presenca_giras FOR SELECT
+  TO authenticated
+  USING (medium_id = auth.uid() OR public.is_admin());
+
+DROP POLICY IF EXISTS "presenca_giras_admin_all" ON public.presenca_giras;
+CREATE POLICY "presenca_giras_admin_all"
+  ON public.presenca_giras FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
+
+-- 7.9 Guia Digital de Banhos e Ervas de Axé (TUPTA-27)
+CREATE TABLE IF NOT EXISTS public.banho_ervas_catalogo (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  nome text NOT NULL,
+  finalidade text NOT NULL CHECK (finalidade IN ('descarrego', 'equilibrio', 'firmeza', 'prosperidade')),
+  orixas_linhas text NOT NULL DEFAULT '',
+  ervas text NOT NULL,
+  preparo text NOT NULL,
+  restricoes text DEFAULT '',
+  visibilidade text NOT NULL DEFAULT 'mediuns' CHECK (visibilidade IN ('publico', 'mediuns')),
+  criado_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.banho_ervas_catalogo ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "banhos_select_public_or_active" ON public.banho_ervas_catalogo;
+CREATE POLICY "banhos_select_public_or_active"
+  ON public.banho_ervas_catalogo FOR SELECT
+  TO anon, authenticated
+  USING (visibilidade = 'publico' OR public.is_active_member());
+
+DROP POLICY IF EXISTS "banhos_admin_all" ON public.banho_ervas_catalogo;
+CREATE POLICY "banhos_admin_all"
+  ON public.banho_ervas_catalogo FOR ALL
+  TO authenticated
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());

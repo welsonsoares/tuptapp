@@ -255,6 +255,76 @@ function renderInteressadosTab() {
   `;
 }
 
+
+let presencaDataSelecionada = new Date().toISOString().slice(0, 10);
+let presencaTituloSelecionado = 'Gira da Casa';
+
+function renderFrequenciaTab() {
+  const ativos = store.state.mediums.filter((m) => m.status === 'ativo' && m.role !== 'consulente');
+  const registros = store.state.presencaGiras || [];
+  const sessoesSet = new Set(registros.map((r) => `${r.dataGira}|${r.tituloGira}`));
+  const totalSessoes = Math.max(1, sessoesSet.size);
+
+  return `
+    <div class="list-stack">
+      <div class="card" style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <div>
+            <strong style="font-size:0.95rem">Chamada de Presença na Gira / Trabalho</strong>
+            <div class="text-muted" style="font-size:0.78rem">Registre presença, falta justificada ou falta não justificada dos médiuns ativos.</div>
+          </div>
+          <span class="badge badge--info">${sessoesSet.size} gira(s) registrada(s)</span>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
+          <div class="input-group" style="margin:0">
+            <label class="input-label" for="pres-gira-data">Data da Gira</label>
+            <div class="input-box"><input id="pres-gira-data" type="date" value="${escapeHtml(presencaDataSelecionada)}" /></div>
+          </div>
+          <div class="input-group" style="margin:0">
+            <label class="input-label" for="pres-gira-titulo">Trabalho / Linha da Gira</label>
+            <div class="input-box"><input id="pres-gira-titulo" type="text" value="${escapeHtml(presencaTituloSelecionado)}" placeholder="Ex.: Gira de Pretos Velhos" /></div>
+          </div>
+        </div>
+
+        <div class="list-stack" style="gap:8px">
+          ${ativos
+            .map((m) => {
+              const regAtual = registros.find(
+                (r) =>
+                  r.dataGira === presencaDataSelecionada &&
+                  r.tituloGira === presencaTituloSelecionado &&
+                  r.mediumId === m.id
+              );
+              const medRegs = registros.filter((r) => r.mediumId === m.id);
+              const presCount = medRegs.filter((r) => r.status === 'presente').length;
+              const pct = medRegs.length > 0 ? Math.round((presCount / medRegs.length) * 100) : 100;
+              const statusAtual = regAtual?.status || '';
+
+              return `
+                <div class="card-soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                  <div>
+                    <strong>${escapeHtml(m.nome)}</strong>
+                    <div class="text-muted" style="font-size:0.76rem">
+                      Frequência histórica: <strong>${pct}%</strong> (${presCount}/${Math.max(medRegs.length, 1)} giras)
+                      ${regAtual?.justificativa ? ` • Justificativa: <em>${escapeHtml(regAtual.justificativa)}</em>` : ''}
+                    </div>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    <button type="button" class="btn-chip ${statusAtual === 'presente' ? 'btn-chip--success' : ''}" data-pres-mark="${escapeHtml(m.id)}:presente">Presente</button>
+                    <button type="button" class="btn-chip ${statusAtual === 'justificado' ? 'btn-chip--primary' : ''}" data-pres-mark="${escapeHtml(m.id)}:justificado">Justificada</button>
+                    <button type="button" class="btn-chip ${statusAtual === 'falta' ? 'btn-chip--danger' : ''}" data-pres-mark="${escapeHtml(m.id)}:falta">Falta</button>
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 export function renderMediunsView() {
   if (store.state.user?.perfil !== 'admin') {
     return `
@@ -281,6 +351,9 @@ export function renderMediunsView() {
         <button type="button" class="filter-tab ${viewState.mainTab === 'barcos' ? 'is-active' : ''}" data-main-tab="barcos">
           Barcos de Búzios (${store.state.barcos.length})
         </button>
+        <button type="button" class="filter-tab ${viewState.mainTab === 'frequencia' ? 'is-active' : ''}" data-main-tab="frequencia">
+          Frequência em Giras
+        </button>
         <button type="button" class="filter-tab ${viewState.mainTab === 'interessados' ? 'is-active' : ''}" data-main-tab="interessados">
           Pré-Cadastros (${store.state.preCadastros.length})
         </button>
@@ -288,6 +361,7 @@ export function renderMediunsView() {
 
       ${viewState.mainTab === 'mediuns' ? renderMediunsTab() : ''}
       ${viewState.mainTab === 'barcos' ? renderBarcosTab() : ''}
+      ${viewState.mainTab === 'frequencia' ? renderFrequenciaTab() : ''}
       ${viewState.mainTab === 'interessados' ? renderInteressadosTab() : ''}
     </div>
   `;
@@ -522,6 +596,68 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
 }
 
 export function bindMediunsEvents(container) {
+  container.querySelector('#pres-gira-data')?.addEventListener('change', (e) => {
+    presencaDataSelecionada = e.target.value || new Date().toISOString().slice(0, 10);
+    router.render();
+  });
+
+  container.querySelector('#pres-gira-titulo')?.addEventListener('change', (e) => {
+    presencaTituloSelecionado = (e.target.value || 'Gira da Casa').trim();
+    router.render();
+  });
+
+  container.querySelectorAll('[data-pres-mark]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const [mediumId, status] = btn.dataset.presMark.split(':');
+      const dataInput = container.querySelector('#pres-gira-data')?.value || presencaDataSelecionada;
+      const tituloInput = container.querySelector('#pres-gira-titulo')?.value || presencaTituloSelecionado;
+      presencaDataSelecionada = dataInput;
+      presencaTituloSelecionado = tituloInput;
+
+      if (status === 'justificado') {
+        openModal({
+          title: 'Justificar Ausência na Gira',
+          bodyHtml: `
+            <form id="form-justificar-presenca" class="login-form">
+              <div class="input-group">
+                <label class="input-label">Motivo / Justificativa *</label>
+                <div class="input-box"><input id="pres-just-texto" type="text" required placeholder="Ex.: Trabalho, saúde, viagem..." /></div>
+              </div>
+              <button type="submit" class="btn-primary btn-primary--centered">Salvar Justificativa</button>
+            </form>
+          `,
+          onMount: (root, close) => {
+            root.querySelector('#form-justificar-presenca')?.addEventListener('submit', async (ev) => {
+              ev.preventDefault();
+              const justificativa = root.querySelector('#pres-just-texto')?.value || '';
+              await supabaseService.savePresencaGira({
+                dataGira: dataInput,
+                tituloGira: tituloInput,
+                mediumId,
+                status: 'justificado',
+                justificativa
+              });
+              close();
+              showToast('Ausência justificada registrada.');
+              router.render();
+            });
+          }
+        });
+        return;
+      }
+
+      await supabaseService.savePresencaGira({
+        dataGira: dataInput,
+        tituloGira: tituloInput,
+        mediumId,
+        status,
+        justificativa: ''
+      });
+      showToast(status === 'presente' ? 'Presença confirmada!' : 'Falta registrada.');
+      router.render();
+    });
+  });
+
   container.querySelectorAll('[data-main-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       viewState.mainTab = btn.dataset.mainTab;
