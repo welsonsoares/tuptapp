@@ -170,7 +170,11 @@ export function bindLoginEvents(container) {
       }
 
       store.setUserFromProfile(profile);
-      await supabaseService.syncAuthenticatedData();
+      try {
+        await supabaseService.syncAuthenticatedData();
+      } catch (syncErr) {
+        console.warn('Sincronização parcial no login:', syncErr);
+      }
       submitBtn.disabled = false;
 
       if (profile.role === 'admin') {

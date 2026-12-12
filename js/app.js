@@ -184,7 +184,7 @@ async function bootstrap() {
       } else if (event === 'SIGNED_OUT') {
         store.logout();
         router.navigate('public-area', { resetHistory: true });
-      } else if (event === 'SIGNED_IN' && session?.user && !store.state.user) {
+      } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
         try {
           const res = await store.loadSessionFromSupabase();
           if (res.status === 'authenticated') {

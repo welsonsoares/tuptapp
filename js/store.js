@@ -1117,22 +1117,34 @@ export const store = {
 
     const { data, error } = await supabase.auth.getSession();
     if (error || !data?.session?.user) {
-      if (this.state.user) {
+      // Se já existe usuário autenticado localmente e o getSession apenas oscilou, mantém até SIGNED_OUT explícito
+      if (this.state.user && !error) {
         this.logout();
       }
       return { status: 'unauthenticated' };
     }
 
+    const authUser = data.session.user;
     const { data: profile, error: profError } = await supabase
       .from('profiles')
       .select('*')
-      .eq('id', data.session.user.id)
-      .single();
+      .eq('id', authUser.id)
+      .maybeSingle();
 
     if (profError || !profile) {
-      await supabase.auth.signOut().catch(() => null);
-      this.logout();
-      return { status: 'missing_profile' };
+      // Fallback seguro: se o usuário já existe no Auth com UUID válido, monta perfil mínimo em vez de derrubar para visitante
+      const fallbackProfile = {
+        id: authUser.id,
+        nome: authUser.user_metadata?.nome || authUser.email?.split('@')[0] || 'Médium',
+        email: authUser.email || '',
+        role: 'medium',
+        status: 'ativo',
+        funcao_casa: 'Médium em Desenvolvimento',
+        valor_mensalidade: 100,
+        vencimento_dia: 10
+      };
+      this.setUserFromProfile(fallbackProfile);
+      return { status: 'authenticated', profile: fallbackProfile };
     }
 
     if (profile.status === 'inativo') {

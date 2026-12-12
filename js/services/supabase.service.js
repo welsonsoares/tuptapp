@@ -167,7 +167,11 @@ export const supabaseService = {
       queries.push(client.from('barcos_buzios').select('*, barco_participantes(*)').order('created_at', { ascending: false }));
     }
 
-    const results = await Promise.all(queries);
+    const results = await Promise.all(
+      queries.map((q) =>
+        Promise.resolve(q).catch((err) => ({ data: null, error: err }))
+      )
+    );
     const [evRes, comRes, obrRes, termRes, apRes, msgRes, mensRes, apPdfRes, apLibRes, profRes, preRes, barcRes] = results;
 
     if (Array.isArray(evRes?.data)) {
