@@ -57,6 +57,7 @@ function getMobileNavItems(perfil) {
     return [
       { id: 'admin-dashboard', label: 'Início', icon: icons.home },
       { id: 'mediuns', label: 'Médiuns', icon: icons.users },
+      { id: 'fila-gira', label: 'Fila', icon: icons.queue },
       { id: 'fee-details', label: 'Mensalidades', icon: icons.card },
       { id: 'menu', label: 'Menu', icon: icons.menu }
     ];
@@ -74,9 +75,11 @@ function getSidebarNavItems(perfil) {
     return [
       { id: 'admin-dashboard', label: 'Painel Inicial', icon: icons.home },
       { id: 'mediuns', label: 'Médiuns & Barcos', icon: icons.users },
+      { id: 'fila-gira', label: 'Fila & Cambono', icon: icons.queue },
       { id: 'fee-details', label: 'Mensalidades & Pix', icon: icons.card },
       { id: 'apostila', label: 'Apostila Digital', icon: icons.book },
-      { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar },
+      { id: 'fila-gira', label: 'Fila de Atendimento', icon: icons.queue },
+    { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar },
       { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone },
       { id: 'direcao', label: 'Canal da Direção', icon: icons.message },
       { id: 'reports', label: 'Relatórios', icon: icons.chart },
@@ -98,6 +101,7 @@ const ROUTE_TITLES = {
   'admin-dashboard': 'Painel Administrativo',
   'medium-home': 'Início do Médium',
   'fee-details': 'Detalhes da Mensalidade',
+  'fila-gira': 'Fila de Consulentes & Cambono',
   calendar: 'Calendário da Casa',
   mediuns: 'Médiuns, Obrigações e Barcos',
   apostila: 'Apostila Digital Protegida',

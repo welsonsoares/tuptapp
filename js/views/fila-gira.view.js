@@ -1,8 +1,9 @@
 import { store } from '../store.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { router } from '../router.js';
+import { openModal, showToast } from '../components/shell.js';
 import { icons } from '../utils/icons.js';
-import { escapeHtml, showToast } from '../utils/format.js';
+import { escapeHtml } from '../utils/format.js';
 
 let activeCanalFilter = 'todos';
 let activeStatusFilter = 'todos';
@@ -133,7 +134,7 @@ export function renderFilaGiraView() {
                   <label class="input-label" for="fila-consulente-obs">Assunto / Observação</label>
                   <div class="input-box"><input id="fila-consulente-obs" type="text" placeholder="Ex.: Orientação / Passe" /></div>
                 </div>
-                <button type="submit" class="btn btn-primary" style="height:44px">Entrar na Fila</button>
+                <button type="submit" class="btn-primary" style="height:44px">Entrar na Fila</button>
               </form>
             </div>`
           : ''
@@ -207,7 +208,7 @@ export function renderFilaGiraView() {
   `;
 }
 
-export function bindFilaGiraEvents(container, openModal) {
+export function bindFilaGiraEvents(container) {
   container.querySelectorAll('[data-fila-status]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeStatusFilter = btn.dataset.filaStatus;
@@ -262,7 +263,7 @@ export function bindFilaGiraEvents(container, openModal) {
             <label class="input-label" for="pres-obs">Observação do Cambono</label>
             <div class="input-box"><input id="pres-obs" type="text" placeholder="Ex.: Prioridade / Acompanhante" /></div>
           </div>
-          <button type="submit" class="btn btn-primary">Registrar na Fila Presencial</button>
+          <button type="submit" class="btn-primary">Registrar na Fila Presencial</button>
         </form>
       `,
       onMount: (root, close) => {
@@ -306,7 +307,7 @@ export function bindFilaGiraEvents(container, openModal) {
             <label class="input-label" for="ent-medium">Médium Responsável</label>
             <div class="input-box"><input id="ent-medium" type="text" placeholder="Nome do médium em trabalho" /></div>
           </div>
-          <button type="submit" class="btn btn-primary">Adicionar Entidade à Gira</button>
+          <button type="submit" class="btn-primary">Adicionar Entidade à Gira</button>
         </form>
       `,
       onMount: (root, close) => {
@@ -351,7 +352,7 @@ export function bindFilaGiraEvents(container, openModal) {
             <label class="input-label" for="sess-lim-pres">Limite Fila Presencial (Cambono)</label>
             <div class="input-box"><input id="sess-lim-pres" type="text" value="20:00" /></div>
           </div>
-          <button type="submit" class="btn btn-primary">Abrir Fila</button>
+          <button type="submit" class="btn-primary">Abrir Fila</button>
         </form>
       `,
       onMount: (root, close) => {

@@ -10,6 +10,7 @@ import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.
 import { renderFeeDetailsView, bindFeeDetailsEvents } from './views/fee-details.view.js';
 import { renderCalendarView, bindCalendarEvents } from './views/calendar.view.js';
 import { renderMediunsView, bindMediunsEvents } from './views/mediuns.view.js';
+import { renderFilaGiraView, bindFilaGiraEvents } from './views/fila-gira.view.js';
 import {
   renderApostilaView,
   bindApostilaEvents,
@@ -107,6 +108,11 @@ function renderScreen(route) {
       contentHtml = renderMediunsView();
       showBack = true;
       bindView = bindMediunsEvents;
+      break;
+    case 'fila-gira':
+      contentHtml = renderFilaGiraView();
+      showBack = true;
+      bindView = bindFilaGiraEvents;
       break;
     case 'apostila':
       contentHtml = renderApostilaView();

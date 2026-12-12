@@ -498,6 +498,53 @@ const initialSeed = {
       descricao: 'Evento beneficente aberto à comunidade para arrecadação em prol do terreno próprio do TUPTA.'
     }
   ],
+  conciliacaoHashes: [],
+  filaGira: {
+    sessaoAtiva: {
+      id: 'sess-gira-atual',
+      titulo: 'Gira de Caboclos e Pretos Velhos',
+      data: new Date().toISOString().slice(0, 10),
+      status: 'aberta',
+      limiteOnline: '19:30',
+      limitePresencial: '20:00'
+    },
+    entidades: [
+      { id: 'ent-1', nome: 'Caboclo Sete Flechas', linha: 'Jurema', mediumResponsavel: 'Pai Felipe', ativa: true },
+      { id: 'ent-2', nome: 'Vovó Catarina das Almas', linha: 'Almas', mediumResponsavel: 'Júlia', ativa: true }
+    ],
+    atendimentos: [
+      {
+        id: 'at-101',
+        consulenteNome: 'Mariana Souza',
+        canal: 'online',
+        entidadeId: 'ent-1',
+        status: 'em_atendimento',
+        observacao: 'Consulta inicial — orientação espiritual',
+        ordem: 1,
+        criadoEm: '18:42'
+      },
+      {
+        id: 'at-102',
+        consulenteNome: 'Roberto Alves',
+        canal: 'presencial',
+        entidadeId: 'ent-2',
+        status: 'aguardando',
+        observacao: 'Senha presencial #02',
+        ordem: 2,
+        criadoEm: '19:05'
+      },
+      {
+        id: 'at-103',
+        consulenteNome: 'Carla Mendes',
+        canal: 'online',
+        entidadeId: null,
+        status: 'aguardando',
+        observacao: 'Aguardando alocação de guia',
+        ordem: 3,
+        criadoEm: '19:14'
+      }
+    ]
+  },
   comunicados: [
     {
       id: 'com-1',
@@ -531,12 +578,145 @@ function loadState() {
       ...cloneData(initialSeed),
       ...parsed,
       houseConfig: cloneData(initialSeed.houseConfig),
-      adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) }
+      adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) },
+      conciliacaoHashes: Array.isArray(parsed.conciliacaoHashes) ? parsed.conciliacaoHashes : [],
+      filaGira: {
+        ...cloneData(initialSeed.filaGira),
+        ...(parsed.filaGira || {}),
+        entidades: Array.isArray(parsed.filaGira?.entidades) ? parsed.filaGira.entidades : cloneData(initialSeed.filaGira.entidades),
+        atendimentos: Array.isArray(parsed.filaGira?.atendimentos) ? parsed.filaGira.atendimentos : cloneData(initialSeed.filaGira.atendimentos)
+      }
     };
   } catch {
     return cloneData(initialSeed);
   }
 }
+
+  abrirSessaoFilaGira({ titulo, data, limiteOnline = '19:30', limitePresencial = '20:00' }) {
+    this.state.filaGira.sessaoAtiva = {
+      id: `sess-${Date.now()}`,
+      titulo: (titulo || 'Gira da Casa').trim(),
+      data: data || new Date().toISOString().slice(0, 10),
+      status: 'aberta',
+      limiteOnline,
+      limitePresencial
+    };
+    this.save();
+  },
+
+  encerrarSessaoFilaGira() {
+    if (this.state.filaGira?.sessaoAtiva) {
+      this.state.filaGira.sessaoAtiva.status = 'encerrada';
+      this.save();
+    }
+  },
+
+  adicionarEntidadeFilaGira({ nome, linha = '', mediumResponsavel = '' }) {
+    const clean = (nome || '').trim();
+    if (!clean) return null;
+    const ent = {
+      id: `ent-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+      nome: clean,
+      linha: (linha || '').trim(),
+      mediumResponsavel: (mediumResponsavel || '').trim(),
+      ativa: true
+    };
+    this.state.filaGira.entidades.push(ent);
+    this.save();
+    return ent;
+  },
+
+  entrarNaFilaGira({ consulenteNome, canal = 'online', observacao = '', entidadeId = null }) {
+    const clean = (consulenteNome || '').trim();
+    if (!clean) return null;
+    const sessao = this.state.filaGira?.sessaoAtiva;
+    if (!sessao || sessao.status !== 'aberta') return null;
+
+    const list = this.state.filaGira.atendimentos;
+    const nextOrder = list.length > 0 ? Math.max(...list.map((a) => Number(a.ordem || 0))) + 1 : 1;
+    const now = new Date();
+    const hora = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+    const item = {
+      id: `at-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      consulenteNome: clean,
+      canal,
+      entidadeId: entidadeId || null,
+      status: 'aguardando',
+      observacao: (observacao || '').trim(),
+      ordem: nextOrder,
+      criadoEm: hora
+    };
+    list.push(item);
+    this.save();
+    return item;
+  },
+
+  atualizarAtendimentoFilaGira(atendimentoId, patch = {}) {
+    const item = this.state.filaGira?.atendimentos.find((a) => a.id === atendimentoId);
+    if (!item) return false;
+    Object.assign(item, patch);
+    this.save();
+    return true;
+  },
+
+  reconciliarExtratoItem({ txHash, acao, competencia, mediumId, valor, data, categoria, descricao }) {
+    if (!txHash) return { ok: false, error: 'Hash da transação ausente.' };
+    if (!Array.isArray(this.state.conciliacaoHashes)) {
+      this.state.conciliacaoHashes = [];
+    }
+    if (this.state.conciliacaoHashes.includes(txHash)) {
+      return { ok: false, error: 'Transação já conciliada anteriormente (duplicidade evitada).' };
+    }
+
+    if (acao === 'mensalidade') {
+      const med = this.state.mediums.find((m) => m.id === mediumId);
+      const comp = competencia || (data ? data.slice(0, 7) : '2026-12');
+      const amt = Number(valor || 0);
+      if (!med || amt <= 0) return { ok: false, error: 'Selecione um médium e valor válido.' };
+
+      if (!this.state.mensalidades[comp]) {
+        this.state.mensalidades[comp] = {
+          competencia: comp,
+          vencimentoDia: med.vencimentoDia || 10,
+          valorTotal: med.valorPadrao || 100,
+          valorPago: 0,
+          status: 'pendente',
+          observacoes: `Lançado via conciliação bancária (${comp})`,
+          pagamentos: []
+        };
+      }
+      const fee = this.state.mensalidades[comp];
+      fee.valorPago = Math.min(Number(fee.valorTotal || 100), Number(fee.valorPago || 0) + amt);
+      fee.status = fee.valorPago >= fee.valorTotal ? 'pago' : 'parcial';
+      fee.pagamentos.unshift({
+        id: `pay-ofx-${Date.now()}`,
+        data: data || new Date().toISOString().slice(0, 10),
+        valor: amt,
+        descricao: `${med.nome} — ${descricao || 'Conciliação OFX/CSV'}`,
+        forma: 'pix',
+        status_validacao: 'validado'
+      });
+      this.recomputeAdminStats();
+    } else if (acao === 'fluxo_caixa') {
+      const amt = Math.abs(Number(valor || 0));
+      if (amt <= 0) return { ok: false, error: 'Valor inválido para Fluxo de Caixa.' };
+      const isFundoTerreno = (categoria || '').toLowerCase().includes('terreno');
+      this.state.fluxoCaixa.unshift({
+        id: `cx-ofx-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+        tipo: Number(valor) >= 0 ? 'entrada' : 'saida',
+        categoria: categoria || (Number(valor) >= 0 ? 'Doações e Eventos' : 'Manutenção e Materiais'),
+        descricao: descricao || 'Lançamento via extrato bancário',
+        valor: amt,
+        data: data || new Date().toISOString().slice(0, 10),
+        fundoTerreno: isFundoTerreno
+      });
+    }
+
+    this.state.conciliacaoHashes.push(txHash);
+    this.save();
+    return { ok: true };
+  },
 
 export const store = {
   state: loadState(),
