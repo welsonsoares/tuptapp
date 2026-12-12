@@ -592,6 +592,24 @@ function loadState() {
   }
 }
 
+export const store = {
+  state: loadState(),
+  listeners: new Set(),
+
+  subscribe(fn) {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  },
+
+  save() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    } catch {
+      // Ignora erro de quota se armazenamento estiver restrito
+    }
+    this.listeners.forEach((fn) => fn(this.state));
+  },
+
   abrirSessaoFilaGira({ titulo, data, limiteOnline = '19:30', limitePresencial = '20:00' }) {
     this.state.filaGira.sessaoAtiva = {
       id: `sess-${Date.now()}`,
@@ -718,23 +736,6 @@ function loadState() {
     return { ok: true };
   },
 
-export const store = {
-  state: loadState(),
-  listeners: new Set(),
-
-  subscribe(fn) {
-    this.listeners.add(fn);
-    return () => this.listeners.delete(fn);
-  },
-
-  save() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-    } catch {
-      // Ignora erro de quota se armazenamento estiver restrito
-    }
-    this.listeners.forEach((fn) => fn(this.state));
-  },
 
   recomputeAdminStats() {
     const ativos = this.state.mediums.filter(
