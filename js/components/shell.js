@@ -58,7 +58,6 @@ function getMobileNavItems(perfil) {
       { id: 'admin-dashboard', label: 'Início', icon: icons.home },
       { id: 'mediuns', label: 'Médiuns', icon: icons.users },
       { id: 'fila-gira', label: 'Fila', icon: icons.queue },
-      { id: 'fee-details', label: 'Mensalidades', icon: icons.card },
       { id: 'menu', label: 'Menu', icon: icons.menu }
     ];
   }
@@ -73,27 +72,26 @@ function getMobileNavItems(perfil) {
 function getSidebarNavItems(perfil) {
   if (perfil === 'admin') {
     return [
-      { id: 'admin-dashboard', label: 'Painel Inicial', icon: icons.home },
-      { id: 'mediuns', label: 'Médiuns & Barcos', icon: icons.users },
-      { id: 'fila-gira', label: 'Fila & Cambono', icon: icons.queue },
-      { id: 'fee-details', label: 'Mensalidades & Pix', icon: icons.card },
-      { id: 'apostila', label: 'Apostila Digital', icon: icons.book },
-      { id: 'fila-gira', label: 'Fila de Atendimento', icon: icons.queue },
-    { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar },
-      { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone },
-      { id: 'direcao', label: 'Canal da Direção', icon: icons.message },
-      { id: 'reports', label: 'Relatórios', icon: icons.chart },
-      { id: 'profile', label: 'Meu Perfil', icon: icons.user }
+      { id: 'admin-dashboard', label: 'Painel Inicial', icon: icons.home, group: 'Visão geral' },
+      { id: 'mediuns', label: 'Médiuns & Barcos', icon: icons.users, group: 'Gestão da Casa' },
+      { id: 'fila-gira', label: 'Fila & Cambono', icon: icons.queue, group: 'Gestão da Casa' },
+      { id: 'fee-details', label: 'Mensalidades & Pix', icon: icons.card, group: 'Gestão da Casa' },
+      { id: 'apostila', label: 'Apostila Digital', icon: icons.book, group: 'Gestão da Casa' },
+      { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar, group: 'Gestão da Casa' },
+      { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone, group: 'Gestão da Casa' },
+      { id: 'direcao', label: 'Canal da Direção', icon: icons.message, group: 'Gestão da Casa' },
+      { id: 'reports', label: 'Relatórios', icon: icons.chart, group: 'Relatórios' },
+      { id: 'profile', label: 'Meu Perfil', icon: icons.user, group: 'Conta' }
     ];
   }
   return [
-    { id: 'medium-home', label: 'Início', icon: icons.home },
-    { id: 'fee-details', label: 'Minha Mensalidade', icon: icons.card },
-    { id: 'apostila', label: 'Apostila Digital', icon: icons.book },
-    { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar },
-    { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone },
-    { id: 'direcao', label: 'Falar com a Direção', icon: icons.message },
-    { id: 'profile', label: 'Meu Perfil', icon: icons.user }
+    { id: 'medium-home', label: 'Início', icon: icons.home, group: 'Visão geral' },
+    { id: 'fee-details', label: 'Minha Mensalidade', icon: icons.card, group: 'Minha Casa' },
+    { id: 'apostila', label: 'Apostila Digital', icon: icons.book, group: 'Minha Casa' },
+    { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar, group: 'Minha Casa' },
+    { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone, group: 'Minha Casa' },
+    { id: 'direcao', label: 'Falar com a Direção', icon: icons.message, group: 'Minha Casa' },
+    { id: 'profile', label: 'Meu Perfil', icon: icons.user, group: 'Conta' }
   ];
 }
 
@@ -131,6 +129,9 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
   const nextRoleLabel = user.perfil === 'admin' ? 'Ver como Médium' : 'Ver como Administração';
   const pageTitle = ROUTE_TITLES[route] || 'TUPTA';
   const configured = isSupabaseConfigured();
+  const isMobileMenuActive =
+    route === 'menu' ||
+    !mobileNavItems.some((item) => item.id !== 'menu' && item.id === route);
 
   return `
     <div class="demo-ribbon">
@@ -154,14 +155,13 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
 
         <nav class="sidebar-nav">
           ${sidebarNavItems
-            .map(
-              (item) => `
-            <button type="button" class="sidebar-link ${route === item.id ? 'is-active' : ''}" data-nav="${item.id}">
+            .map((item, index) => `
+            ${item.group !== sidebarNavItems[index - 1]?.group ? `<span class="sidebar-nav-group">${item.group}</span>` : ''}
+            <button type="button" class="sidebar-link ${route === item.id ? 'is-active' : ''}" data-nav="${item.id}" ${route === item.id ? 'aria-current="page"' : ''}>
               <span>${item.icon}</span>
               <span>${item.label}</span>
             </button>
-          `
-            )
+          `)
             .join('')}
         </nav>
 
@@ -188,7 +188,7 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
             <span class="header-desktop-title">${pageTitle}</span>
           </div>
 
-          <div class="header-brand">
+          <div class="header-brand" aria-hidden="true">
             <img src="./assets/logo-tupta.svg" alt="Brasão TUPTA" />
             <span>TUPTA</span>
           </div>
@@ -210,7 +210,7 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
       ${mobileNavItems
         .map(
           (item) => `
-        <button type="button" class="nav-item ${route === item.id ? 'is-active' : ''}" data-nav="${item.id}">
+        <button type="button" class="nav-item ${(item.id === 'menu' ? isMobileMenuActive : route === item.id) ? 'is-active' : ''}" data-nav="${item.id}" ${(item.id === 'menu' ? isMobileMenuActive : route === item.id) ? 'aria-current="page"' : ''}>
           <span class="nav-icon-wrap">${item.icon}</span>
           <span>${item.label}</span>
         </button>

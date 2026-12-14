@@ -1,15 +1,17 @@
 import { icons } from '../utils/icons.js';
-import { formatBRL } from '../utils/format.js';
+import { escapeHtml, formatBRL } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 
 export function renderAdminDashboardView() {
-  const { adminStats } = store.state;
+  const { adminStats, user } = store.state;
+  const firstName = (user?.nome || 'Administração').trim().split(/\s+/)[0];
 
   return `
     <section class="hero-banner hero-banner--admin">
-      <h1>Bom dia, Administração! 👋</h1>
-      <p>Painel Administrativo</p>
+      <span class="hero-eyebrow">Área administrativa</span>
+      <h1>Olá, ${escapeHtml(firstName)}!</h1>
+      <p>Visão geral da Tenda de Umbanda Pai Tomé das Almas</p>
     </section>
 
     <div class="page-pad">

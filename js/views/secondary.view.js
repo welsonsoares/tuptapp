@@ -583,63 +583,78 @@ export function renderMenuView() {
         <span style="color:var(--brand-brown);display:inline-flex">${icons.menu}</span>
         <span>Menu da Casa</span>
       </h1>
-      <div class="list-stack">
-        <button type="button" class="row-item" data-go="${isAdmin ? 'admin-dashboard' : 'medium-home'}">
-          <strong>Início</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
+      <div class="menu-directory">
+        <section class="menu-section">
+          <h2 class="menu-section-title">Início</h2>
+          <button type="button" class="row-item" data-go="${isAdmin ? 'admin-dashboard' : 'medium-home'}">
+            <strong>Painel inicial</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+        </section>
+
         ${
           isAdmin
             ? `
-          <button type="button" class="row-item" data-go="mediuns">
-            <strong>Médiuns, Obrigações e Barcos</strong>
-            <span>${icons.arrowRight}</span>
-          </button>
-          <button type="button" class="row-item" data-go="reports">
-            <strong>Relatórios Financeiros</strong>
-            <span>${icons.arrowRight}</span>
-          </button>
+          <section class="menu-section">
+            <h2 class="menu-section-title">Administração</h2>
+            <button type="button" class="row-item" data-go="mediuns">
+              <strong>Médiuns, Obrigações e Barcos</strong>
+              <span>${icons.arrowRight}</span>
+            </button>
+            <button type="button" class="row-item" data-go="reports">
+              <strong>Relatórios Financeiros</strong>
+              <span>${icons.arrowRight}</span>
+            </button>
+          </section>
         `
             : ''
         }
-        ${
-          isActive
-            ? `
-          <button type="button" class="row-item" data-go="apostila">
-            <strong>Apostila Digital Protegida</strong>
+
+        <section class="menu-section">
+          <h2 class="menu-section-title">Serviços da Casa</h2>
+          <button type="button" class="row-item" data-go="fila-gira">
+            <strong>Fila de Consulentes &amp; Quadro da Gira</strong>
             <span>${icons.arrowRight}</span>
           </button>
-        `
-            : ''
-        }
-        <button type="button" class="row-item" data-go="fila-gira">
-          <strong>Fila de Consulentes &amp; Quadro da Gira</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" data-go="calendar">
-          <strong>Calendário da Casa</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" data-go="comunicados">
-          <strong>Comunicados</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" data-go="fee-details">
-          <strong>Detalhes da Mensalidade</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" data-go="direcao">
-          <strong>Falar com a Direção / Enviar Feedback</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" data-go="profile">
-          <strong>Meu Perfil &amp; Diário Espiritual</strong>
-          <span>${icons.arrowRight}</span>
-        </button>
-        <button type="button" class="row-item" id="btn-enable-push">
-          <strong>${store.state.pushEnabled ? 'Notificações Push Ativadas ✓' : 'Ativar Notificações Push no Celular'}</strong>
-          <span>${icons.bell}</span>
-        </button>
+          <button type="button" class="row-item" data-go="calendar">
+            <strong>Calendário da Casa</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+          <button type="button" class="row-item" data-go="comunicados">
+            <strong>Comunicados</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+          <button type="button" class="row-item" data-go="fee-details">
+            <strong>Detalhes da Mensalidade</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+          <button type="button" class="row-item" data-go="direcao">
+            <strong>Falar com a Direção / Enviar Feedback</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+        </section>
+
+        <section class="menu-section">
+          <h2 class="menu-section-title">Área pessoal</h2>
+          ${
+            isActive
+              ? `
+            <button type="button" class="row-item" data-go="apostila">
+              <strong>Apostila Digital Protegida</strong>
+              <span>${icons.arrowRight}</span>
+            </button>
+          `
+              : ''
+          }
+          <button type="button" class="row-item" data-go="profile">
+            <strong>Meu Perfil &amp; Diário Espiritual</strong>
+            <span>${icons.arrowRight}</span>
+          </button>
+          <button type="button" class="row-item" id="btn-enable-push">
+            <strong>${store.state.pushEnabled ? 'Notificações Push Ativadas ✓' : 'Ativar Notificações Push no Celular'}</strong>
+            <span>${icons.bell}</span>
+          </button>
+        </section>
       </div>
 
       <div class="card" style="display:flex;flex-direction:column;gap:12px">

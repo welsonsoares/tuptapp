@@ -31,8 +31,9 @@
   /* Bordas e Sombras */
   --border-soft: #E8DCC7;
   --border-strong: #D7C6AA;
-  --shadow-card: 0 4px 14px rgba(74, 45, 22, 0.06);
-  --shadow-float: 0 10px 30px rgba(59, 34, 15, 0.14);
+  --shadow-card: 0 2px 8px rgba(74, 45, 22, 0.045), 0 8px 22px rgba(74, 45, 22, 0.035);
+  --shadow-float: 0 16px 40px rgba(59, 34, 15, 0.16);
+  --focus-ring: 0 0 0 3px rgba(212, 163, 56, 0.34);
 
   /* Tipografia */
   --font-display: 'Cinzel', Georgia, serif;

@@ -204,10 +204,19 @@
 .hero-banner--admin {
   background-image: linear-gradient(95deg, rgba(46, 25, 11, 0.88) 0%, rgba(46, 25, 11, 0.56) 65%, rgba(46, 25, 11, 0.35) 100%),
     url('../assets/banner-conga.svg');
-  min-height: 124px;
+  min-height: 152px;
   display: flex;
   flex-direction: column;
   justify-content: center;
+  gap: 3px;
+}
+
+.hero-eyebrow {
+  color: #F1D99C;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .hero-banner--medium {
@@ -220,7 +229,7 @@
 
 .hero-banner h1 {
   margin: 0;
-  font-size: 1.38rem;
+  font-size: clamp(1.35rem, 3.2vw, 1.75rem);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -261,7 +270,7 @@
   background: var(--bg-surface);
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
-  padding: 14px;
+  padding: 16px;
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -275,9 +284,9 @@
 }
 
 .kpi-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,6 +351,12 @@
 .quick-tile:hover {
   border-color: var(--brand-gold);
   transform: translateY(-2px);
+}
+
+.quick-tile:focus-visible,
+.row-item:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .quick-tile-icon {
@@ -447,6 +462,26 @@
   margin: 0;
   font-size: 1.18rem;
   font-weight: 800;
+}
+
+.menu-directory {
+  display: grid;
+  gap: 18px;
+}
+
+.menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menu-section-title {
+  margin: 0 0 2px;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .two-col-desktop {
@@ -751,6 +786,13 @@
   border-radius: var(--radius-md);
   width: 100%;
   text-align: left;
+  min-height: 52px;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.row-item:hover {
+  border-color: var(--border-strong);
+  background: #FFFEFC;
 }
 
 .avatar-circle {
@@ -764,4 +806,14 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+@media (min-width: 1024px) {
+  .hero-banner--admin {
+    min-height: 168px;
+  }
+
+  .kpi-card {
+    padding: 18px;
+  }
 }
