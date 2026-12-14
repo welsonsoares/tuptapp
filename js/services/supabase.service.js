@@ -1,4 +1,197 @@
-import { getSupabaseClient, isSupabaseConfigured, createIsolatedAuthClient } from '../supabase-config.js';
+import { getSupabaseClient, isSupabaseConfigured, createIsolatedAuthClient, SUPABASE_URL } from '../supabase-config.js';
+
+const PIX_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
+const PIX_RECEIPT_EXT_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  pdf: 'application/pdf'
+};
+
+export const PIX_RECEIPT_ALLOWED_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'application/pdf'
+]);
+
+export function normalizePixReceiptMime(rawMime) {
+  const clean = String(rawMime || '').split(';')[0].trim().toLowerCase();
+  if (clean === 'image/jpg') return 'image/jpeg';
+  return clean;
+}
+
+export function detectPixReceiptMimeFromBytes(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 3) return null;
+
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+
+  if (
+    bytes.length >= 6 &&
+    bytes[0] === 0x47 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x38 &&
+    (bytes[4] === 0x37 || bytes[4] === 0x39) &&
+    bytes[5] === 0x61
+  ) {
+    return 'image/gif';
+  }
+
+  if (
+    bytes.length >= 12 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  ) {
+    return 'image/webp';
+  }
+
+  if (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  ) {
+    return 'application/pdf';
+  }
+
+  return null;
+}
+
+async function readFileHeaderBytes(file, length = 16) {
+  if (typeof file?.slice === 'function') {
+    const chunk = file.slice(0, length);
+    if (typeof chunk?.arrayBuffer === 'function') {
+      return new Uint8Array(await chunk.arrayBuffer());
+    }
+  }
+  if (typeof file?.arrayBuffer === 'function') {
+    return new Uint8Array(await file.arrayBuffer()).slice(0, length);
+  }
+  return null;
+}
+
+export async function validatePixReceiptFile(file) {
+  if (!file || typeof file.size !== 'number') {
+    return { ok: false, error: 'Arquivo de comprovante inválido.' };
+  }
+  if (file.size <= 0) {
+    return { ok: false, error: 'O arquivo selecionado está vazio.' };
+  }
+  if (file.size > PIX_RECEIPT_MAX_BYTES) {
+    return { ok: false, error: 'Arquivo muito grande. Limite de 5 MB.' };
+  }
+
+  const fileName = String(file.name || '').trim();
+  const lastDot = fileName.lastIndexOf('.');
+  const ext = lastDot > 0 ? fileName.slice(lastDot + 1).toLowerCase() : '';
+  const expectedMime = PIX_RECEIPT_EXT_MIME[ext];
+  if (!expectedMime) {
+    return {
+      ok: false,
+      error: 'Formato não permitido. Envie apenas PNG, JPG/JPEG, WebP, GIF ou PDF.'
+    };
+  }
+
+  const declaredMime = normalizePixReceiptMime(file.type);
+  if (declaredMime && declaredMime !== 'application/octet-stream') {
+    if (!PIX_RECEIPT_ALLOWED_MIMES.has(declaredMime) || declaredMime !== expectedMime) {
+      return {
+        ok: false,
+        error: 'Tipo de arquivo não permitido ou incompatível com a extensão.'
+      };
+    }
+  }
+
+  const headerBytes = await readFileHeaderBytes(file);
+  if (headerBytes) {
+    const detectedMime = detectPixReceiptMimeFromBytes(headerBytes);
+    if (!detectedMime || detectedMime !== expectedMime) {
+      return {
+        ok: false,
+        error: 'O conteúdo do arquivo não corresponde a uma imagem (PNG, JPG, WebP, GIF) ou PDF válido.'
+      };
+    }
+  } else if (!declaredMime || declaredMime === 'application/octet-stream') {
+    return {
+      ok: false,
+      error: 'Não foi possível validar o tipo real do arquivo selecionado.'
+    };
+  }
+
+  return { ok: true, ext, mimeType: expectedMime };
+}
+
+function getTrustedSupabaseOrigin() {
+  try {
+    return SUPABASE_URL ? new URL(SUPABASE_URL).origin : '';
+  } catch {
+    return '';
+  }
+}
+
+function isSafeStorageUrlForBucket(rawUrl, bucketName) {
+  const trustedOrigin = getTrustedSupabaseOrigin();
+  if (!trustedOrigin) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' || parsed.origin !== trustedOrigin) {
+      return false;
+    }
+    const decodedPath = decodeURIComponent(parsed.pathname);
+    if (decodedPath.includes('..') || decodedPath.includes('\\')) {
+      return false;
+    }
+    const escapedBucket = bucketName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const storagePathRe = new RegExp(
+      `^/storage/v1/object/(?:sign|authenticated|public)/${escapedBucket}/[^/].+`
+    );
+    return storagePathRe.test(decodedPath);
+  } catch {
+    return false;
+  }
+}
+
+function isSafeBucketRelativePath(rawPath) {
+  if (!rawPath || rawPath.startsWith('/') || rawPath.startsWith('\\') || rawPath.startsWith('//')) {
+    return false;
+  }
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(rawPath) || rawPath.includes(':') || rawPath.includes('\\')) {
+    return false;
+  }
+  if (rawPath.includes('?') || rawPath.includes('#')) {
+    return false;
+  }
+  const segments = rawPath.split('/');
+  return !segments.some((seg) => !seg || seg === '.' || seg === '..');
+}
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isValidUuid(val) {
@@ -996,16 +1189,48 @@ export const supabaseService = {
   },
 
   async getPixReceiptPreviewUrl(comprovanteUrl) {
-    if (!comprovanteUrl) return '';
-    if (comprovanteUrl.startsWith('blob:') || comprovanteUrl.startsWith('data:') || comprovanteUrl.startsWith('http')) {
-      return comprovanteUrl;
-    }
+    const raw = String(comprovanteUrl || '').trim();
+    if (!raw) return '';
+
+    const lower = raw.toLowerCase();
     const client = getSupabaseClient();
+
+    if (lower.startsWith('blob:')) {
+      if (client) return '';
+      try {
+        const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+        if (currentOrigin && currentOrigin !== 'null' && !raw.startsWith(`blob:${currentOrigin}/`)) {
+          return '';
+        }
+      } catch {
+        // segue apenas com prefixo blob: em ambiente sem window
+      }
+      return raw;
+    }
+
+    if (lower.startsWith('data:') || lower.startsWith('javascript:') || lower.startsWith('http://')) {
+      return '';
+    }
+
     if (!client) return '';
+
+    if (lower.startsWith('https://')) {
+      return isSafeStorageUrlForBucket(raw, 'comprovantes-pix') ? raw : '';
+    }
+
+    if (!isSafeBucketRelativePath(raw)) {
+      return '';
+    }
+
     const { data } = await client.storage
       .from('comprovantes-pix')
-      .createSignedUrl(comprovanteUrl, 300);
-    return data?.signedUrl || '';
+      .createSignedUrl(raw, 300);
+    const signedUrl = data?.signedUrl || '';
+    return signedUrl && isSafeStorageUrlForBucket(signedUrl, 'comprovantes-pix') ? signedUrl : '';
+  },
+
+  async validatePixReceiptFile(file) {
+    return validatePixReceiptFile(file);
   },
 
   async registerPaymentWithReceipt({ competencia, valor, forma, observacao, file, targetMediumId = '' }) {
@@ -1016,16 +1241,24 @@ export const supabaseService = {
     const effectiveMediumId = isAdmin && targetMediumId ? targetMediumId : user.uid;
     const targetMed = store.state.mediums.find((m) => m.id === effectiveMediumId);
 
+    let validatedReceipt = null;
+    if (file) {
+      validatedReceipt = await validatePixReceiptFile(file);
+      if (!validatedReceipt.ok) {
+        return { ok: false, error: validatedReceipt.error };
+      }
+    }
+
     let comprovanteUrl = '';
     let comprovanteNome = file?.name || '';
     const client = getSupabaseClient();
 
     if (client && file) {
-      const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+      const ext = validatedReceipt.ext;
       const filePath = `${effectiveMediumId}/${competencia}-${Date.now()}.${ext}`;
       const { error: upError } = await client.storage
         .from('comprovantes-pix')
-        .upload(filePath, file, { contentType: file.type || 'application/octet-stream', upsert: false });
+        .upload(filePath, file, { contentType: validatedReceipt.mimeType, upsert: false });
       if (upError) return { ok: false, error: upError.message };
       comprovanteUrl = filePath;
     } else if (file) {

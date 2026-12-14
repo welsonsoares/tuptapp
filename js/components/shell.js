@@ -16,9 +16,25 @@ export function showToast(message) {
   }, 3000);
 }
 
-export function openModal({ title, bodyHtml, onMount }) {
+let activeModalCleanup = null;
+
+function runModalCleanup() {
+  if (typeof activeModalCleanup === 'function') {
+    const cleanup = activeModalCleanup;
+    activeModalCleanup = null;
+    try {
+      cleanup();
+    } catch {
+      // ignora erro de limpeza do modal anterior
+    }
+  }
+}
+
+export function openModal({ title, bodyHtml, onMount, onClose }) {
   const root = document.getElementById('modal-root');
   if (!root) return;
+  runModalCleanup();
+  activeModalCleanup = typeof onClose === 'function' ? onClose : null;
   root.innerHTML = `
     <div class="modal-sheet" role="dialog" aria-modal="true">
       <div class="modal-header">
@@ -49,6 +65,7 @@ export function openModal({ title, bodyHtml, onMount }) {
 }
 
 export function closeModal() {
+  runModalCleanup();
   const root = document.getElementById('modal-root');
   if (!root) return;
   root.classList.remove('is-open');

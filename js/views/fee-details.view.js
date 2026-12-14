@@ -1,7 +1,69 @@
 import { icons } from '../utils/icons.js';
 import { escapeHtml, formatBRL, formatCompetencia, formatDateBR, shiftCompetencia } from '../utils/format.js';
 import { store } from '../store.js';
-import { supabaseService } from '../services/supabase.service.js';
+import {
+  supabaseService,
+  PIX_RECEIPT_ALLOWED_MIMES,
+  detectPixReceiptMimeFromBytes,
+  normalizePixReceiptMime
+} from '../services/supabase.service.js';
+
+let activeReceiptPreviewReqId = 0;
+
+function hasPdfFileExtension(value) {
+  const clean = String(value || '').split(/[?#]/)[0].trim().toLowerCase();
+  return clean.endsWith('.pdf');
+}
+
+const BLOCKED_RECEIPT_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'text/javascript',
+  'application/javascript',
+  'application/x-javascript',
+  'text/xml',
+  'application/xml',
+  'text/plain'
+]);
+
+async function fetchAndValidateReceiptPreview(resolvedUrl, { isPdfHint = false } = {}) {
+  const isBlobUrl = resolvedUrl.startsWith('blob:');
+  const fetchOptions = isBlobUrl
+    ? {}
+    : { credentials: 'omit', referrerPolicy: 'no-referrer' };
+  const response = await fetch(resolvedUrl, fetchOptions);
+  if (!response || !response.ok) {
+    return { ok: false, error: 'Comprovante inválido ou indisponível.' };
+  }
+
+  const headerMime = normalizePixReceiptMime(response.headers?.get?.('content-type') || '');
+  if (headerMime && BLOCKED_RECEIPT_MIMES.has(headerMime)) {
+    return { ok: false, error: 'Comprovante bloqueado por tipo de conteúdo não permitido.' };
+  }
+
+  const buffer = await response.arrayBuffer();
+  if (!buffer || buffer.byteLength === 0) {
+    return { ok: false, error: 'Comprovante inválido ou vazio.' };
+  }
+
+  const detectedMime = detectPixReceiptMimeFromBytes(new Uint8Array(buffer));
+  if (!detectedMime || !PIX_RECEIPT_ALLOWED_MIMES.has(detectedMime)) {
+    return { ok: false, error: 'Comprovante inválido: formato não suportado.' };
+  }
+
+  if (headerMime && headerMime !== 'application/octet-stream' && headerMime !== detectedMime) {
+    return { ok: false, error: 'Comprovante inválido: conteúdo incompatível com o cabeçalho.' };
+  }
+
+  if (isPdfHint && detectedMime !== 'application/pdf') {
+    return { ok: false, error: 'Comprovante inválido: arquivo .pdf sem assinatura %PDF- válida.' };
+  }
+
+  const safeBlob = new Blob([buffer], { type: detectedMime });
+  const previewBlobUrl = URL.createObjectURL(safeBlob);
+  return { ok: true, previewBlobUrl, mimeType: detectedMime };
+}
 import { openModal, showToast } from '../components/shell.js';
 import { router } from '../router.js';
 
@@ -138,7 +200,7 @@ export function renderFeeDetailsView() {
                     ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">
                         ${
                           p.comprovante_url
-                            ? `<button type="button" class="btn-chip" data-view-receipt="${escapeHtml(p.comprovante_url)}">${icons.eye} Ver Comprovante</button>`
+                            ? `<button type="button" class="btn-chip" data-view-receipt="${escapeHtml(p.comprovante_url)}" data-receipt-name="${escapeHtml(p.comprovante_nome || '')}">${icons.eye} Ver Comprovante</button>`
                             : ''
                         }
                         ${
@@ -178,19 +240,62 @@ export function bindFeeDetailsEvents(container) {
 
   container.querySelectorAll('[data-view-receipt]').forEach((btn) => {
     btn.addEventListener('click', async () => {
-      const rawUrl = btn.dataset.viewReceipt;
-      const url = await supabaseService.getPixReceiptPreviewUrl(rawUrl);
-      if (!url) {
-        showToast('Comprovante disponível apenas quando conectado ao Supabase.');
-        return;
+      const reqId = ++activeReceiptPreviewReqId;
+      const rawUrl = btn.dataset.viewReceipt || '';
+      const receiptName = btn.dataset.receiptName || '';
+      const isPdfHint = hasPdfFileExtension(rawUrl) || hasPdfFileExtension(receiptName);
+
+      btn.disabled = true;
+      try {
+        const url = await supabaseService.getPixReceiptPreviewUrl(rawUrl);
+        if (reqId !== activeReceiptPreviewReqId) return;
+
+        if (!url) {
+          showToast(
+            !supabaseService.isConfigured() && rawUrl && !rawUrl.toLowerCase().startsWith('blob:')
+              ? 'Comprovante disponível apenas quando conectado ao Supabase.'
+              : 'Comprovante inválido ou indisponível.'
+          );
+          return;
+        }
+
+        const validated = await fetchAndValidateReceiptPreview(url, { isPdfHint });
+        if (reqId !== activeReceiptPreviewReqId) {
+          if (validated.previewBlobUrl) {
+            URL.revokeObjectURL(validated.previewBlobUrl);
+          }
+          return;
+        }
+
+        if (!validated.ok) {
+          showToast(validated.error || 'Comprovante inválido ou indisponível.');
+          return;
+        }
+
+        const { previewBlobUrl, mimeType } = validated;
+        let revoked = false;
+        const revokePreview = () => {
+          if (!revoked) {
+            revoked = true;
+            URL.revokeObjectURL(previewBlobUrl);
+          }
+        };
+
+        const isPdf = mimeType === 'application/pdf';
+        openModal({
+          title: 'Comprovante Pix Anexado',
+          bodyHtml: isPdf
+            ? `<iframe src="${escapeHtml(previewBlobUrl)}" referrerpolicy="no-referrer" style="width:100%;height:65vh;border:0;border-radius:10px" title="Comprovante PDF"></iframe>`
+            : `<div style="text-align:center"><img src="${escapeHtml(previewBlobUrl)}" referrerpolicy="no-referrer" alt="Comprovante Pix" style="max-width:100%;max-height:65vh;border-radius:10px" /></div>`,
+          onClose: revokePreview
+        });
+      } catch {
+        if (reqId === activeReceiptPreviewReqId) {
+          showToast('Comprovante inválido ou indisponível.');
+        }
+      } finally {
+        btn.disabled = false;
       }
-      const isPdf = rawUrl.toLowerCase().endsWith('.pdf');
-      openModal({
-        title: 'Comprovante Pix Anexado',
-        bodyHtml: isPdf
-          ? `<iframe src="${escapeHtml(url)}" style="width:100%;height:65vh;border:0;border-radius:10px" title="Comprovante PDF"></iframe>`
-          : `<div style="text-align:center"><img src="${escapeHtml(url)}" alt="Comprovante Pix" style="max-width:100%;max-height:65vh;border-radius:10px" /></div>`
-      });
     });
   });
 
@@ -208,6 +313,7 @@ export function bindFeeDetailsEvents(container) {
   });
 
   container.querySelector('#btn-register-payment')?.addEventListener('click', () => {
+    activeReceiptPreviewReqId += 1;
     const comp = store.state.selectedCompetencia;
     if (!store.state.mensalidades[comp]) {
       store.state.mensalidades[comp] = {
@@ -283,8 +389,8 @@ export function bindFeeDetailsEvents(container) {
                 ${icons.upload}
                 <span>Selecionar comprovante</span>
               </label>
-              <input id="pay-receipt-file" type="file" accept="image/*,application/pdf" class="sr-only" />
-              <div id="pay-file-meta" class="file-upload-meta">Nenhum arquivo selecionado (opcional para registro presencial)</div>
+              <input id="pay-receipt-file" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.pdf,image/png,image/jpeg,image/webp,image/gif,application/pdf" class="sr-only" />
+              <div id="pay-file-meta" class="file-upload-meta">Nenhum arquivo selecionado (PNG, JPG, WebP, GIF ou PDF até 5 MB)</div>
             </div>
           </div>
 
@@ -308,19 +414,23 @@ export function bindFeeDetailsEvents(container) {
         const fileMeta = root.querySelector('#pay-file-meta');
         let selectedFile = null;
 
-        fileInput?.addEventListener('change', () => {
+        fileInput?.addEventListener('change', async () => {
           const file = fileInput.files?.[0] || null;
-          if (file && file.size > 5 * 1024 * 1024) {
-            showToast('Arquivo muito grande. Limite de 5 MB.');
+          if (!file) {
+            selectedFile = null;
+            fileMeta.textContent = 'Nenhum arquivo selecionado (PNG, JPG, WebP, GIF ou PDF até 5 MB)';
+            return;
+          }
+          const validation = await supabaseService.validatePixReceiptFile(file);
+          if (!validation.ok) {
+            showToast(validation.error);
             fileInput.value = '';
             selectedFile = null;
-            fileMeta.textContent = 'Nenhum arquivo selecionado';
+            fileMeta.textContent = 'Nenhum arquivo selecionado (PNG, JPG, WebP, GIF ou PDF até 5 MB)';
             return;
           }
           selectedFile = file;
-          fileMeta.textContent = file
-            ? `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`
-            : 'Nenhum arquivo selecionado';
+          fileMeta.textContent = `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
         });
 
         root.querySelector('#payment-form')?.addEventListener('submit', async (e) => {
