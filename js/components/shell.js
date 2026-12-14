@@ -168,12 +168,12 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
         <div class="sidebar-user-box">
           <div class="sidebar-user-meta">
             <span class="avatar-circle">${escapeHtml((user.nome || 'T').charAt(0))}</span>
-            <div style="min-width:0">
-              <div style="font-size:0.86rem;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(user.nome)}</div>
-              <div style="font-size:0.74rem;color:var(--text-secondary)">${escapeHtml(user.funcaoCasa)}</div>
+            <div class="sidebar-user-copy">
+              <div class="sidebar-user-name">${escapeHtml(user.nome)}</div>
+              <div class="sidebar-user-role">${escapeHtml(user.funcaoCasa)}</div>
             </div>
           </div>
-          <button type="button" class="btn-secondary" style="min-height:36px;font-size:0.8rem" data-action="logout">Sair</button>
+          <button type="button" class="btn-secondary sidebar-logout" data-action="logout">Sair</button>
         </div>
 
         ${renderWaveFooter('sidebar-wave')}
@@ -260,7 +260,7 @@ export function bindShellEvents(container) {
                     (c) => `
             <div class="card-soft">
               <strong>${escapeHtml(c.titulo)}</strong>
-              <p style="margin:4px 0 0;font-size:0.84rem;color:var(--text-secondary)">${escapeHtml(c.resumo)}</p>
+              <p class="notification-copy">${escapeHtml(c.resumo)}</p>
             </div>
           `
                   )

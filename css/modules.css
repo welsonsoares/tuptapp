@@ -49,6 +49,7 @@
 
 /* Botões compactos auxiliares */
 .btn-chip {
+  min-height: 40px;
   padding: 7px 12px;
   border-radius: var(--radius-sm);
   background: var(--bg-card-soft);
@@ -59,11 +60,16 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  transition: background 0.14s ease;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
 }
 
 .btn-chip:hover {
   background: #EADCCB;
+  border-color: var(--brand-gold);
+}
+
+.btn-chip:active {
+  transform: translateY(1px);
 }
 
 .btn-chip--primary {
@@ -105,7 +111,9 @@
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border-soft);
-  padding: 10px 16px;
+  box-shadow: 0 2px 12px rgba(74, 45, 22, 0.035);
+  min-height: 68px;
+  padding: 10px clamp(16px, 4vw, 32px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -119,8 +127,11 @@
 }
 
 .public-brand img {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  padding: 2px;
+  border-radius: 12px;
+  background: var(--bg-card-soft);
   object-fit: contain;
 }
 
@@ -135,11 +146,12 @@
 .public-brand-sub {
   font-size: 0.7rem;
   color: var(--text-secondary);
+  line-height: 1.35;
 }
 
 .public-main {
   width: 100%;
-  max-width: 1080px;
+  max-width: 1180px;
   margin: 0 auto;
   flex: 1;
   display: flex;
@@ -152,7 +164,7 @@
   background-size: cover;
   background-position: center;
   color: #FFFDF8;
-  padding: 28px 20px;
+  padding: clamp(30px, 5vw, 52px) clamp(20px, 5vw, 48px);
 }
 
 @media (min-width: 768px) {
@@ -166,15 +178,16 @@
 .public-hero h1 {
   margin: 0 0 8px;
   font-family: var(--font-display);
-  font-size: 1.55rem;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+  line-height: 1.25;
   color: #FFE49E;
 }
 
 .public-hero p {
   margin: 0;
   max-width: 660px;
-  font-size: 0.92rem;
-  line-height: 1.55;
+  font-size: 0.95rem;
+  line-height: 1.65;
   opacity: 0.95;
 }
 
@@ -219,6 +232,23 @@
   resize: vertical;
   min-height: 92px;
   line-height: 1.45;
+}
+
+.public-shell .page-pad > .two-col-desktop {
+  align-items: stretch;
+}
+
+.public-shell .card {
+  min-width: 0;
+}
+
+.public-shell .event-info {
+  min-width: 0;
+}
+
+.public-shell .event-info h4,
+.public-shell .event-info p {
+  overflow-wrap: anywhere;
 }
 
 /* Upload de Comprovante Pix */
@@ -432,6 +462,13 @@
   color: var(--text-primary);
 }
 
+.notification-copy {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
 .login-public-cta {
   width: 100%;
   margin-top: 12px;
@@ -445,6 +482,45 @@
   font-size: 0.86rem;
   color: var(--text-secondary);
   text-align: center;
+}
+
+@media (max-width: 480px) {
+  .public-topbar {
+    min-height: 62px;
+    padding-right: 12px;
+    padding-left: 12px;
+    gap: 8px;
+  }
+
+  .public-brand {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .public-brand img {
+    width: 34px;
+    height: 34px;
+  }
+
+  .public-brand-title {
+    font-size: 0.88rem;
+  }
+
+  .public-brand-sub {
+    max-width: 190px;
+    font-size: 0.63rem;
+  }
+
+  .public-topbar .btn-chip {
+    min-height: 38px;
+    padding: 6px 9px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .public-hero {
+    padding: 30px 18px;
+  }
 }
 
 /* Leitor PDF Protegido (Somente Leitura) */

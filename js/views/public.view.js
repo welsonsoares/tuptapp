@@ -54,7 +54,7 @@ export function renderPublicView() {
             publicNotices.length > 0
               ? `
           <div class="card">
-            <h2 class="section-title" style="margin-bottom:10px">
+            <h2 class="section-title public-section-title">
               <span class="section-title-left">${icons.megaphone} Avisos Abertos aos Consulentes</span>
             </h2>
             <div class="responsive-cards-grid">
@@ -78,7 +78,7 @@ export function renderPublicView() {
           }
 
           <div class="two-col-desktop">
-            <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card public-info-card">
               <h2 class="section-title">
                 <span class="section-title-left">${icons.sparkles} Regras de Vestimenta Branca</span>
               </h2>
@@ -86,26 +86,26 @@ export function renderPublicView() {
                 ${houseConfig.vestimentaRegras.map((regra) => `<li>${escapeHtml(regra)}</li>`).join('')}
               </ul>
 
-              <div class="card-soft" style="display:flex;flex-direction:column;gap:6px">
-                <div style="display:flex;align-items:center;gap:6px;font-weight:800;font-size:0.88rem;color:var(--brand-brown)">
+              <div class="card-soft public-address-card">
+                <div class="public-address-heading">
                   ${icons.mapPin}
                   <span>Endereço e Horários das Giras</span>
                 </div>
-                <div style="font-size:0.84rem;color:var(--text-primary)">${escapeHtml(houseConfig.endereco)}</div>
-                <div style="font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(houseConfig.horariosGiras)}</div>
+                <div class="public-address-text">${escapeHtml(houseConfig.endereco)}</div>
+                <div class="public-address-hours">${escapeHtml(houseConfig.horariosGiras)}</div>
               </div>
             </div>
 
-            <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card public-info-card">
               <h2 class="section-title">
                 <span class="section-title-left">${icons.wallet} Apoie Nossas Ações Beneficentes</span>
               </h2>
-              <p style="margin:0;font-size:0.85rem;color:var(--text-secondary);line-height:1.45">
+              <p class="public-copy">
                 Sua doação ajuda a manter a caridade gratuita e os eventos beneficentes como a <strong>${escapeHtml(houseConfig.pixEventoBeneficente)}</strong>.
               </p>
               <div class="pix-box">
                 <div>
-                  <div style="font-size:0.74rem;font-weight:700;color:var(--text-secondary)">Chave Pix (${escapeHtml(houseConfig.pixBeneficiario)})</div>
+                  <div class="public-key-label">Chave Pix (${escapeHtml(houseConfig.pixBeneficiario)})</div>
                   <div class="pix-key-code" id="public-pix-key">${escapeHtml(houseConfig.pixKey)}</div>
                 </div>
                 <button type="button" class="btn-chip btn-chip--primary" id="btn-copy-public-pix">
@@ -117,7 +117,7 @@ export function renderPublicView() {
           </div>
 
           <div class="two-col-desktop">
-            <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card public-info-card">
               <h2 class="section-title">
                 <span class="section-title-left">${icons.calendar} Calendário Público de Giras</span>
               </h2>
@@ -137,7 +137,7 @@ export function renderPublicView() {
                         <h4>${escapeHtml(ev.titulo)}</h4>
                         <p>${escapeHtml(ev.horario)}</p>
                       </div>
-                      <span style="color:var(--text-secondary)">${icons.arrowRight}</span>
+                      <span class="public-event-arrow">${icons.arrowRight}</span>
                     </button>
                   `;
                         })
@@ -147,11 +147,11 @@ export function renderPublicView() {
               </div>
             </div>
 
-            <div class="card" style="display:flex;flex-direction:column;gap:12px">
+            <div class="card public-info-card">
               <h2 class="section-title">
                 <span class="section-title-left">${icons.userPlus} Quero Entrar para a Casa</span>
               </h2>
-              <p style="margin:0;font-size:0.84rem;color:var(--text-secondary);line-height:1.45">
+              <p class="public-copy">
                 Tem interesse em iniciar seu desenvolvimento mediúnico ou participar do próximo Barco de Búzios? Envie seus dados para a Direção.
               </p>
 
@@ -220,7 +220,7 @@ export function bindPublicEvents(container) {
               <strong>Data:</strong> ${formatDateBR(ev.data)}<br />
               <strong>Horário:</strong> ${escapeHtml(ev.horario)}
             </div>
-            <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${escapeHtml(ev.descricao)}</p>
+            <p class="public-event-description">${escapeHtml(ev.descricao)}</p>
           </div>
         `
       });

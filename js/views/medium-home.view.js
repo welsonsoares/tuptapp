@@ -26,7 +26,7 @@ export function renderMediumHomeView() {
     <div class="page-pad">
       ${
         !isActive
-          ? `<div class="card-soft" style="border-left:4px solid var(--danger);font-size:0.86rem">
+          ? `<div class="card-soft medium-inactive-notice">
               Seu cadastro está marcado como <strong>inativo</strong>. Apostila Digital, comunicados internos e rotas restritas estão bloqueados, preservando todo o seu histórico espiritual e financeiro.
             </div>`
           : ''
@@ -49,7 +49,7 @@ export function renderMediumHomeView() {
           </button>
         </div>
 
-        <div style="display:flex;flex-direction:column;gap:16px">
+        <div class="medium-home-actions">
           <div class="quick-grid-3">
             <button type="button" class="quick-tile" data-go="apostila">
               <span class="quick-tile-icon">${icons.book}</span>
@@ -75,7 +75,7 @@ export function renderMediumHomeView() {
           ${
             latestNotice
               ? `
-            <button type="button" class="card notice-preview" data-go="comunicados" style="text-align:left;width:100%">
+            <button type="button" class="card notice-preview notice-preview--button" data-go="comunicados">
               <img src="${escapeHtml(latestNotice.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(latestNotice.titulo)}" class="notice-thumb" />
               <div class="notice-content">
                 <h3>${escapeHtml(latestNotice.titulo)}</h3>

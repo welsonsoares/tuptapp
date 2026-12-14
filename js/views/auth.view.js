@@ -30,7 +30,7 @@ export function renderLoginView() {
           <h1 class="login-title">TUPTA</h1>
           <p class="login-subtitle">Tenda de Umbanda<br />Pai Tomé das Almas</p>
 
-          <div id="login-alert-box" class="card-soft" style="width:100%;margin-bottom:14px;border-left:4px solid var(--danger);background:var(--danger-bg);color:var(--danger);font-size:0.84rem;font-weight:700;display:${authNotice ? 'block' : 'none'}">
+          <div id="login-alert-box" class="card-soft login-alert" ${authNotice ? '' : 'hidden'}>
             ${escapeHtml(authNotice)}
           </div>
 
@@ -102,10 +102,10 @@ export function bindLoginEvents(container) {
     if (!alertBox) return;
     if (msg) {
       alertBox.textContent = msg;
-      alertBox.style.display = 'block';
+      alertBox.hidden = false;
     } else {
       alertBox.textContent = '';
-      alertBox.style.display = 'none';
+      alertBox.hidden = true;
     }
   };
 

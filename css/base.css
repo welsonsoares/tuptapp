@@ -25,6 +25,11 @@ body {
   line-height: 1.5;
 }
 
+::selection {
+  color: var(--brand-brown-dark);
+  background: rgba(212, 163, 56, 0.25);
+}
+
 img,
 svg {
   display: block;
@@ -87,7 +92,7 @@ a {
 /* Botões */
 .btn-primary {
   width: 100%;
-  min-height: 48px;
+  min-height: 50px;
   padding: 12px 18px;
   border-radius: var(--radius-md);
   background: var(--brand-brown);
@@ -99,7 +104,7 @@ a {
   justify-content: center;
   gap: 10px;
   box-shadow: 0 3px 8px rgba(107, 63, 29, 0.18);
-  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+  transition: transform var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .btn-primary:hover {
@@ -122,7 +127,7 @@ a {
 
 .btn-secondary {
   width: 100%;
-  min-height: 44px;
+  min-height: 46px;
   padding: 10px 16px;
   border-radius: var(--radius-md);
   background: var(--bg-card-soft);
@@ -134,11 +139,12 @@ a {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: background 0.15s ease;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .btn-secondary:hover {
   background: #EFE4D2;
+  border-color: var(--brand-gold);
 }
 
 .btn-link {
@@ -155,7 +161,7 @@ a {
   border: 1px solid var(--border-soft);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  padding: 16px;
+  padding: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -222,6 +228,7 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   background: #FFFFFF;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
@@ -239,6 +246,7 @@ a {
 .input-box select,
 .input-box textarea {
   width: 100%;
+  min-width: 0;
   border: none;
   outline: none;
   background: transparent;
@@ -292,7 +300,7 @@ a {
   display: none;
   align-items: flex-end;
   justify-content: center;
-  background: rgba(34, 20, 10, 0.45);
+  background: rgba(34, 20, 10, 0.52);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
   padding: 12px;
@@ -313,12 +321,13 @@ a {
 .modal-sheet {
   width: 100%;
   max-width: 460px;
-  max-height: 88vh;
+  max-height: min(88vh, 760px);
+  max-height: min(88dvh, 760px);
   overflow-y: auto;
   background: var(--bg-app);
   border: 1px solid var(--border-soft);
-  border-radius: 22px;
-  padding: 20px;
+  border-radius: var(--radius-xl);
+  padding: clamp(18px, 3vw, 26px);
   box-shadow: var(--shadow-float);
   animation: modalUp 0.18s ease-out;
 }
@@ -350,14 +359,21 @@ a {
 }
 
 .modal-close {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--bg-card-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--text-secondary);
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.modal-close:hover {
+  background: var(--brand-brown-soft);
+  color: var(--brand-brown-dark);
 }
 
 .toast-root {

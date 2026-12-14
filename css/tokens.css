@@ -31,9 +31,12 @@
   /* Bordas e Sombras */
   --border-soft: #E8DCC7;
   --border-strong: #D7C6AA;
-  --shadow-card: 0 2px 8px rgba(74, 45, 22, 0.045), 0 8px 22px rgba(74, 45, 22, 0.035);
-  --shadow-float: 0 16px 40px rgba(59, 34, 15, 0.16);
-  --focus-ring: 0 0 0 3px rgba(212, 163, 56, 0.34);
+  --shadow-card: 0 1px 3px rgba(74, 45, 22, 0.045), 0 8px 24px rgba(74, 45, 22, 0.055);
+  --shadow-card-hover: 0 5px 16px rgba(74, 45, 22, 0.09);
+  --shadow-sidebar: 4px 0 24px rgba(74, 45, 22, 0.035);
+  --shadow-float: 0 18px 48px rgba(59, 34, 15, 0.18);
+  --focus-ring: 0 0 0 3px rgba(212, 163, 56, 0.38);
+  --transition-fast: 160ms ease;
 
   /* Tipografia */
   --font-display: 'Cinzel', Georgia, serif;
@@ -43,8 +46,10 @@
   --radius-sm: 10px;
   --radius-md: 14px;
   --radius-lg: 18px;
+  --radius-xl: 24px;
   --radius-pill: 999px;
 
   --header-height: 62px;
   --bottom-nav-height: 68px;
+  --content-max-width: 1440px;
 }
