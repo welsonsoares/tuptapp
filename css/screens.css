@@ -943,3 +943,316 @@
     font-size: 0.74rem;
   }
 }
+
+/* Gestão de Médiuns */
+.mediuns-management {
+  gap: 18px;
+}
+
+.mediuns-management .screen-heading {
+  gap: 10px;
+  font-size: clamp(1.05rem, 2.4vw, 1.3rem);
+  line-height: 1.35;
+}
+
+.mediuns-heading-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--brand-brown);
+}
+
+.mediuns-main-tabs {
+  flex-wrap: nowrap;
+  gap: 5px;
+  width: 100%;
+  padding: 5px;
+  overflow-x: auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card-soft);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.mediuns-main-tabs .filter-tab {
+  min-height: 42px;
+  padding: 9px 14px;
+  border-color: transparent;
+  background: transparent;
+  white-space: nowrap;
+}
+
+.mediuns-main-tabs .filter-tab:hover {
+  background: rgba(255, 253, 249, 0.8);
+}
+
+.mediuns-main-tabs .filter-tab.is-active {
+  background: var(--bg-surface);
+  color: var(--brand-brown-dark);
+  border-color: var(--border-soft);
+  box-shadow: var(--shadow-card);
+}
+
+.mediuns-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mediuns-status-tabs {
+  gap: 7px;
+}
+
+.mediuns-management .mediuns-status-tabs .filter-tab {
+  min-height: 40px;
+}
+
+.mediuns-create-button {
+  min-height: 44px;
+  padding: 9px 14px;
+}
+
+.mediuns-search {
+  width: 100%;
+  max-width: 460px;
+  background: var(--bg-surface);
+}
+
+.mediuns-preservation-note {
+  border-left: 3px solid var(--brand-gold);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.mediuns-card-grid {
+  align-items: stretch;
+}
+
+.mediuns-person-card,
+.mediuns-barco-card,
+.mediuns-interest-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.mediuns-person-heading,
+.mediuns-person-identity,
+.mediuns-barco-heading,
+.mediuns-interest-heading {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.mediuns-person-heading,
+.mediuns-interest-heading {
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.mediuns-person-identity {
+  gap: 12px;
+}
+
+.mediuns-person-avatar {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(107, 63, 29, 0.08);
+  background: linear-gradient(145deg, #F5E8D1, var(--brand-brown-soft));
+  flex: 0 0 auto;
+}
+
+.mediuns-person-copy,
+.mediuns-barco-copy {
+  min-width: 0;
+}
+
+.mediuns-person-name,
+.mediuns-interest-name,
+.mediuns-barco-name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-overflow: ellipsis;
+}
+
+.mediuns-person-name,
+.mediuns-interest-name {
+  white-space: nowrap;
+}
+
+.mediuns-person-meta,
+.mediuns-barco-meta,
+.mediuns-interest-meta {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mediuns-person-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.mediuns-person-actions .btn-chip {
+  justify-content: center;
+}
+
+.mediuns-tab-intro {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.mediuns-barco-heading {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mediuns-barco-name {
+  font-size: 1.05rem;
+  white-space: normal;
+}
+
+.mediuns-barco-meta {
+  margin-top: 3px;
+}
+
+.mediuns-participants-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-soft);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+}
+
+.mediuns-participant-row {
+  flex-wrap: wrap;
+}
+
+.mediuns-interest-meta {
+  font-size: 0.83rem;
+}
+
+.mediuns-interest-message {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mediuns-attendance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mediuns-attendance-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.mediuns-attendance-title {
+  display: block;
+  font-size: 1rem;
+}
+
+.mediuns-attendance-hint,
+.mediuns-attendance-meta {
+  font-size: 0.8rem;
+}
+
+.mediuns-attendance-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+
+.mediuns-attendance-list {
+  gap: 8px;
+}
+
+.mediuns-attendance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.mediuns-attendance-meta {
+  line-height: 1.5;
+}
+
+.mediuns-attendance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mediuns-management .empty-state-box {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 1200px) {
+  .mediuns-management .mediuns-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .mediuns-management {
+    gap: 14px;
+  }
+
+  .mediuns-list-toolbar {
+    align-items: stretch;
+  }
+
+  .mediuns-create-button {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .mediuns-status-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .mediuns-person-heading {
+    align-items: flex-start;
+  }
+
+  .mediuns-attendance-row {
+    align-items: flex-start;
+  }
+
+  .mediuns-attendance-actions {
+    width: 100%;
+  }
+
+  .mediuns-attendance-actions .btn-chip {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

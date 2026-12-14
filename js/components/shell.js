@@ -22,14 +22,18 @@ export function openModal({ title, bodyHtml, onMount }) {
   root.innerHTML = `
     <div class="modal-sheet" role="dialog" aria-modal="true">
       <div class="modal-header">
-        <h2 class="modal-title">${title}</h2>
+        <h2 class="modal-title"></h2>
         <button type="button" class="modal-close" data-close-modal aria-label="Fechar">
           ${icons.close}
         </button>
       </div>
-      <div class="modal-body">${bodyHtml}</div>
+      <div class="modal-body">${bodyHtml ?? ''}</div>
     </div>
   `;
+  const titleEl = root.querySelector('.modal-title');
+  if (titleEl) {
+    titleEl.textContent = String(title ?? '');
+  }
   root.classList.add('is-open');
   root.setAttribute('aria-hidden', 'false');
 

@@ -59,8 +59,8 @@ function renderMediunsTab() {
   const countPre = store.state.mediums.filter((m) => m.role === 'pre_medium').length;
 
   return `
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
-      <div class="filter-tabs">
+    <div class="mediuns-list-toolbar">
+      <div class="filter-tabs mediuns-status-tabs">
         <button type="button" class="filter-tab ${viewState.statusFilter === 'ativos' ? 'is-active' : ''}" data-med-filter="ativos">
           Ativos (${countAtivos})
         </button>
@@ -75,40 +75,40 @@ function renderMediunsTab() {
         </button>
       </div>
 
-      <button type="button" class="btn-chip btn-chip--primary" id="btn-new-medium">
+      <button type="button" class="btn-chip btn-chip--primary mediuns-create-button" id="btn-new-medium">
         ${icons.userPlus}
         <span>Novo Médium / Pré-Médium</span>
       </button>
     </div>
 
-    <div class="input-box" style="max-width:420px">
+    <div class="input-box mediuns-search">
       <span class="input-icon">${icons.search}</span>
       <input id="medium-search-input" type="search" placeholder="Buscar por nome, função ou e-mail..." value="${escapeHtml(viewState.searchQuery)}" />
     </div>
 
-    <div class="card-soft" style="font-size:0.8rem;color:var(--text-secondary)">
+    <div class="card-soft mediuns-preservation-note">
       <strong>Regra de Preservação:</strong> Médiuns nunca são excluídos. Ao alternar para <strong>Inativo</strong>, o acesso à Apostila Digital e aos comunicados internos é bloqueado imediatamente, mantendo 100% do histórico espiritual e financeiro.
     </div>
 
-    <div class="responsive-cards-grid">
+    <div class="responsive-cards-grid mediuns-card-grid">
       ${
         filtered.length > 0
           ? filtered
               .map(
                 (m) => `
-        <div class="card" style="display:flex;flex-direction:column;gap:12px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0">
-              <span class="avatar-circle">${escapeHtml((m.nome || 'M').charAt(0))}</span>
-              <div style="min-width:0">
-                <div style="font-weight:800;font-size:0.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(m.nome)}</div>
-                <div style="font-size:0.78rem;color:var(--text-secondary)">${escapeHtml(m.funcao)} · ${formatBRL(m.valorPadrao)} (dia ${m.vencimentoDia})</div>
+        <div class="card mediuns-person-card">
+          <div class="mediuns-person-heading">
+            <div class="mediuns-person-identity">
+              <span class="avatar-circle mediuns-person-avatar">${escapeHtml((m.nome || 'M').charAt(0))}</span>
+              <div class="mediuns-person-copy">
+                <div class="mediuns-person-name">${escapeHtml(m.nome)}</div>
+                <div class="mediuns-person-meta">${escapeHtml(m.funcao)} · ${formatBRL(m.valorPadrao)} (dia ${m.vencimentoDia})</div>
               </div>
             </div>
             ${renderStatusBadge(m)}
           </div>
 
-          <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <div class="mediuns-person-actions">
             <button type="button" class="btn-chip btn-chip--primary" data-open-ficha="${escapeHtml(m.id)}">
               ${icons.note}
               <span>Ficha &amp; Obrigações</span>
@@ -136,27 +136,27 @@ function renderMediunsTab() {
 function renderBarcosTab() {
   const { barcos } = store.state;
   return `
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
-      <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+    <div class="mediuns-list-toolbar">
+      <p class="mediuns-tab-intro">
         Gerencie turmas de Búzios de entrada, lista de materiais e converta Pré-Médiuns para Médiuns Ativos.
       </p>
-      <button type="button" class="btn-chip btn-chip--primary" id="btn-new-barco">
+      <button type="button" class="btn-chip btn-chip--primary mediuns-create-button" id="btn-new-barco">
         ${icons.sparkles}
         <span>Novo Barco de Búzios</span>
       </button>
     </div>
 
-    <div class="list-stack">
+    <div class="list-stack mediuns-barco-list">
       ${
         barcos.length > 0
           ? barcos
               .map(
                 (b) => `
-        <div class="card" style="display:flex;flex-direction:column;gap:12px">
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-            <div>
-              <strong style="font-size:1.02rem">${escapeHtml(b.nome_barco)}</strong>
-              <div style="font-size:0.82rem;color:var(--text-secondary);margin-top:2px">
+        <div class="card mediuns-barco-card">
+          <div class="mediuns-barco-heading">
+            <div class="mediuns-barco-copy">
+              <strong class="mediuns-barco-name">${escapeHtml(b.nome_barco)}</strong>
+              <div class="mediuns-barco-meta">
                 Jogo previsto: ${formatDateBR(b.data_jogo)} · Valor: <strong>${formatBRL(b.valor)}</strong>
               </div>
             </div>
@@ -171,8 +171,8 @@ function renderBarcosTab() {
               : ''
           }
 
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <strong style="font-size:0.86rem">Participantes (${(b.participantes || []).length})</strong>
+          <div class="mediuns-participants-heading">
+            <strong>Participantes (${(b.participantes || []).length})</strong>
             <button type="button" class="btn-chip" data-add-participante="${escapeHtml(b.id)}">
               ${icons.userPlus}
               <span>Adicionar Participante</span>
@@ -187,7 +187,7 @@ function renderBarcosTab() {
                       const med = p.profile_id ? store.state.mediums.find((m) => m.id === p.profile_id) : null;
                       const isAlreadyMedium = med?.role === 'medium' && med?.status === 'ativo';
                       return `
-                <div class="row-item" style="flex-wrap:wrap">
+                <div class="row-item mediuns-participant-row">
                   <div>
                     <div style="font-weight:800;font-size:0.9rem">${escapeHtml(p.nome)}</div>
                     <div style="font-size:0.78rem;color:var(--text-secondary)">
@@ -223,28 +223,28 @@ function renderBarcosTab() {
 function renderInteressadosTab() {
   const { preCadastros } = store.state;
   return `
-    <p style="margin:0;font-size:0.86rem;color:var(--text-secondary)">
+    <p class="mediuns-tab-intro">
       Solicitações enviadas pelo formulário público <strong>"Quero entrar para a casa"</strong>.
     </p>
-    <div class="responsive-cards-grid">
+    <div class="responsive-cards-grid mediuns-card-grid">
       ${
         preCadastros.length > 0
           ? preCadastros
               .map(
                 (p) => `
-        <div class="card" style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-            <strong>${escapeHtml(p.nome)}</strong>
+        <div class="card mediuns-interest-card">
+          <div class="mediuns-interest-heading">
+            <strong class="mediuns-interest-name">${escapeHtml(p.nome)}</strong>
             <span class="badge ${p.status === 'em_barco' ? 'badge--pago' : 'badge--pendente'}">
               ${p.status === 'em_barco' ? 'Em Barco' : p.status === 'arquivado' ? 'Arquivado' : 'Pendente'}
             </span>
           </div>
-          <div style="font-size:0.82rem;color:var(--text-secondary)">
+          <div class="mediuns-interest-meta">
             <div><strong>Telefone:</strong> ${escapeHtml(p.telefone)}</div>
             ${p.email ? `<div><strong>E-mail:</strong> ${escapeHtml(p.email)}</div>` : ''}
             <div><strong>Enviado em:</strong> ${formatDateBR(p.created_at)}</div>
           </div>
-          ${p.mensagem ? `<div class="card-soft" style="font-size:0.82rem">${escapeHtml(p.mensagem)}</div>` : ''}
+          ${p.mensagem ? `<div class="card-soft mediuns-interest-message">${escapeHtml(p.mensagem)}</div>` : ''}
         </div>
       `
               )
@@ -267,27 +267,27 @@ function renderFrequenciaTab() {
 
   return `
     <div class="list-stack">
-      <div class="card" style="display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="card mediuns-attendance-card">
+        <div class="mediuns-attendance-heading">
           <div>
-            <strong style="font-size:0.95rem">Chamada de Presença na Gira / Trabalho</strong>
-            <div class="text-muted" style="font-size:0.78rem">Registre presença, falta justificada ou falta não justificada dos médiuns ativos.</div>
+            <strong class="mediuns-attendance-title">Chamada de Presença na Gira / Trabalho</strong>
+            <div class="text-muted mediuns-attendance-hint">Registre presença, falta justificada ou falta não justificada dos médiuns ativos.</div>
           </div>
           <span class="badge badge--info">${sessoesSet.size} gira(s) registrada(s)</span>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px">
-          <div class="input-group" style="margin:0">
+        <div class="mediuns-attendance-fields">
+          <div class="input-group">
             <label class="input-label" for="pres-gira-data">Data da Gira</label>
             <div class="input-box"><input id="pres-gira-data" type="date" value="${escapeHtml(presencaDataSelecionada)}" /></div>
           </div>
-          <div class="input-group" style="margin:0">
+          <div class="input-group">
             <label class="input-label" for="pres-gira-titulo">Trabalho / Linha da Gira</label>
             <div class="input-box"><input id="pres-gira-titulo" type="text" value="${escapeHtml(presencaTituloSelecionado)}" placeholder="Ex.: Gira de Pretos Velhos" /></div>
           </div>
         </div>
 
-        <div class="list-stack" style="gap:8px">
+        <div class="list-stack mediuns-attendance-list">
           ${ativos
             .map((m) => {
               const regAtual = registros.find(
@@ -302,15 +302,15 @@ function renderFrequenciaTab() {
               const statusAtual = regAtual?.status || '';
 
               return `
-                <div class="card-soft" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="card-soft mediuns-attendance-row">
                   <div>
                     <strong>${escapeHtml(m.nome)}</strong>
-                    <div class="text-muted" style="font-size:0.76rem">
+                    <div class="text-muted mediuns-attendance-meta">
                       Frequência histórica: <strong>${pct}%</strong> (${presCount}/${Math.max(medRegs.length, 1)} giras)
                       ${regAtual?.justificativa ? ` • Justificativa: <em>${escapeHtml(regAtual.justificativa)}</em>` : ''}
                     </div>
                   </div>
-                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <div class="mediuns-attendance-actions">
                     <button type="button" class="btn-chip ${statusAtual === 'presente' ? 'btn-chip--success' : ''}" data-pres-mark="${escapeHtml(m.id)}:presente">Presente</button>
                     <button type="button" class="btn-chip ${statusAtual === 'justificado' ? 'btn-chip--primary' : ''}" data-pres-mark="${escapeHtml(m.id)}:justificado">Justificada</button>
                     <button type="button" class="btn-chip ${statusAtual === 'falta' ? 'btn-chip--danger' : ''}" data-pres-mark="${escapeHtml(m.id)}:falta">Falta</button>
@@ -328,7 +328,7 @@ function renderFrequenciaTab() {
 export function renderMediunsView() {
   if (store.state.user?.perfil !== 'admin') {
     return `
-      <div class="page-pad">
+      <div class="page-pad mediuns-management">
         <div class="card empty-state-box">
           <strong>Acesso Restrito</strong>
           <p style="margin:8px 0 0">A gestão de médiuns, obrigações espirituais e barcos de búzios é exclusiva da Direção.</p>
@@ -338,13 +338,13 @@ export function renderMediunsView() {
   }
 
   return `
-    <div class="page-pad">
+    <div class="page-pad mediuns-management">
       <h1 class="screen-heading">
-        <span style="color:var(--brand-brown);display:inline-flex">${icons.users}</span>
+        <span class="mediuns-heading-icon">${icons.users}</span>
         <span>Gestão de Médiuns, Obrigações e Barcos</span>
       </h1>
 
-      <div class="filter-tabs">
+      <div class="filter-tabs mediuns-main-tabs">
         <button type="button" class="filter-tab ${viewState.mainTab === 'mediuns' ? 'is-active' : ''}" data-main-tab="mediuns">
           Médiuns (${store.state.mediums.length})
         </button>
@@ -450,7 +450,7 @@ function openMediumFichaModal(mediumId, activeTab = 'dados') {
   const termos = store.state.termosAssinados.filter((t) => t.profile_id === m.id);
 
   openModal({
-    title: `Ficha: ${escapeHtml(m.nome)}`,
+    title: `Ficha: ${m.nome}`,
     bodyHtml: `
       <div class="list-stack">
         <div class="filter-tabs">

@@ -213,7 +213,7 @@ export function bindPublicEvents(container) {
       const ev = store.state.eventos.find((item) => item.id === btn.dataset.publicEvent);
       if (!ev) return;
       openModal({
-        title: escapeHtml(ev.titulo),
+        title: ev.titulo,
         bodyHtml: `
           <div class="list-stack">
             <div class="card-soft">

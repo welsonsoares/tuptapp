@@ -80,14 +80,14 @@ export function renderCalendarView() {
                       const pill = formatDayMonthPill(ev.data);
                       const pillClass = ev.tipo === 'reuniao' ? 'event-date-pill--brown' : '';
                       return `
-                <button type="button" class="event-card" data-event-id="${ev.id}">
+                <button type="button" class="event-card" data-event-id="${escapeHtml(ev.id)}">
                   <div class="event-date-pill ${pillClass}">
                     <strong>${pill.day}</strong>
                     <span>${pill.month}</span>
                   </div>
                   <div class="event-info">
-                    <h4>${ev.titulo}</h4>
-                    <p>${ev.horario}</p>
+                    <h4>${escapeHtml(ev.titulo)}</h4>
+                    <p>${escapeHtml(ev.horario)}</p>
                   </div>
                   <span style="color:var(--text-secondary)">${icons.arrowRight}</span>
                 </button>
@@ -214,7 +214,7 @@ export function bindCalendarEvents(container) {
           </div>
           <div class="input-group">
             <label class="input-label">Data *</label>
-            <div class="input-box"><input id="ev-data" type="date" value="${store.state.selectedCalendarMonth}-15" required /></div>
+            <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(store.state.selectedCalendarMonth)}-15" required /></div>
           </div>
           <div class="input-group">
             <label class="input-label">Horário</label>
@@ -299,9 +299,9 @@ export function bindCalendarEvents(container) {
           <div class="list-stack">
             <div class="card-soft">
               <strong>Data:</strong> ${formatDateBR(ev.data)}<br />
-              <strong>Horário:</strong> ${ev.horario}
+              <strong>Horário:</strong> ${escapeHtml(ev.horario)}
             </div>
-            <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${ev.descricao}</p>
+            <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${escapeHtml(ev.descricao)}</p>
           </div>
         `
       });
