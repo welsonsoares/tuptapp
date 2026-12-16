@@ -2,7 +2,7 @@ import { store } from './store.js';
 import { router } from './router.js';
 import { supabase, isSupabaseConfigured } from './supabase-config.js';
 import { supabaseService } from './services/supabase.service.js';
-import { renderAppShell, bindShellEvents, openModal, showToast } from './components/shell.js';
+import { renderAppShell, bindShellEvents, openModal, showToast, enhanceForms } from './components/shell.js';
 import {
   renderLoginView,
   bindLoginEvents,
@@ -83,12 +83,14 @@ function renderScreen(route) {
     setAuthNotice('Seu acesso está temporariamente inativo. Procure a direção do TUPTA.');
     appRoot.innerHTML = renderLoginView();
     bindLoginEvents(appRoot);
+    enhanceForms(appRoot);
     return;
   }
 
   if (route === 'reset-password') {
     appRoot.innerHTML = renderResetPasswordView();
     bindResetPasswordEvents(appRoot);
+    enhanceForms(appRoot);
     return;
   }
 
@@ -174,6 +176,7 @@ function renderScreen(route) {
   if (typeof bindView === 'function') {
     bindView(appRoot);
   }
+  enhanceForms(appRoot);
 }
 
 async function bootstrap() {

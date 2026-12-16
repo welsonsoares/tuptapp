@@ -53,3 +53,12 @@
   --bottom-nav-height: 68px;
   --content-max-width: 1440px;
 }
+
+:root {
+  --brand-gold-soft: #FBF0D2;
+  --brand-brown-tint: #F4E6CE;
+  --shadow-sm: 0 1px 3px rgba(74, 45, 22, 0.08);
+  --shadow-hover: 0 8px 22px rgba(74, 45, 22, 0.12);
+  --touch-min: 44px;
+  --sidebar-width-collapsed: 76px;
+}

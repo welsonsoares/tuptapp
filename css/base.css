@@ -405,3 +405,136 @@ a {
   box-shadow: var(--shadow-float);
   border-left: 4px solid var(--brand-gold);
 }
+
+
+/* ==================== DESIGN SYSTEM TUPTA (complementos) ==================== */
+:focus-visible {
+  outline: 2px solid var(--brand-blue);
+  outline-offset: 2px;
+}
+
+.input-box input:focus-visible,
+.input-box select:focus-visible,
+.input-box textarea:focus-visible {
+  outline: none;
+}
+
+body.has-modal {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-sm {
+  min-height: 40px;
+  font-size: 0.82rem;
+  padding: 8px 12px;
+}
+
+.badge--gold { background: var(--brand-gold-soft); color: #7A5200; }
+.badge--green { background: var(--success-bg); color: var(--success); }
+.badge--red { background: var(--danger-bg); color: var(--danger); }
+.badge--blue { background: var(--brand-blue-soft); color: var(--brand-blue); }
+.badge--brown { background: var(--brand-brown-soft); color: var(--brand-brown); }
+
+.text-muted { color: var(--text-muted); }
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 420px) {
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.alert-box {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-soft);
+  border-left: 4px solid var(--brand-gold);
+  background: var(--bg-note);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.alert-box--danger { border-color: #E7B3AF; border-left-color: var(--danger); background: #FDF1EF; }
+.alert-box--success { border-color: #A7DFC1; border-left-color: var(--success); background: #EFFAF3; }
+.alert-box--info { border-color: #BFD3EE; border-left-color: var(--brand-blue); background: var(--brand-blue-soft); }
+
+.input-box select { min-height: 44px; text-overflow: ellipsis; }
+.input-box input::placeholder,
+.input-box textarea::placeholder { color: var(--text-muted); }
+.input-box input:disabled,
+.input-box select:disabled,
+.input-box textarea:disabled { color: var(--text-muted); cursor: not-allowed; }
+.input-box:has(:invalid:not(:placeholder-shown)) { border-color: var(--danger); }
+
+.card table,
+.modal-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.card table th,
+.modal-body table th {
+  text-align: left;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--bg-card-soft);
+  white-space: nowrap;
+}
+
+.card table td,
+.modal-body table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: middle;
+}
+
+.card:has(> table),
+.table-scroll { overflow-x: auto; }
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid var(--brand-brown-soft);
+  border-top-color: var(--brand-brown);
+  animation: tuptaSpin 0.8s linear infinite;
+}
+
+@keyframes tuptaSpin { to { transform: rotate(360deg); } }
+
+.modal-sheet { overscroll-behavior: contain; }
+.modal-sheet:focus { outline: none; }
+.modal-close { min-width: var(--touch-min); min-height: var(--touch-min); }
+
+.toast-root { bottom: calc(var(--bottom-nav-height) + 16px + env(safe-area-inset-bottom)); }
+.toast--error { border-left: 4px solid #E8776F; }
+
+@media (min-width: 1024px) {
+  .toast-root { bottom: 24px; }
+}

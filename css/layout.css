@@ -477,3 +477,72 @@
     padding-left: 5px;
   }
 }
+
+
+/* ==================== NAVEGAÇÃO (refinamentos) ==================== */
+.header-btn { min-width: var(--touch-min); min-height: var(--touch-min); gap: 4px; }
+
+.header-btn.header-back {
+  padding: 0 10px 0 6px;
+  color: var(--brand-brown);
+  font-weight: 700;
+  font-size: 0.86rem;
+}
+
+.header-back-label { display: none; }
+
+@media (min-width: 420px) {
+  .header-back-label { display: inline; }
+}
+
+.nav-item { min-height: var(--touch-min); min-width: 0; }
+.nav-item > span:last-child { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Mobile/tablet: título nas telas internas, brasão apenas no início */
+@media (max-width: 1023px) {
+  .app-header.is-home .header-desktop-title { display: none; }
+  .app-header:not(.is-home) .header-brand { display: none; }
+  .app-header:not(.is-home) .header-left { flex: 1; min-width: 0; }
+  .header-desktop-title { font-weight: 800; }
+}
+
+.sidebar-collapse-btn { display: none; }
+
+@media (min-width: 1024px) {
+  .sidebar-brand { position: relative; }
+
+  .sidebar-collapse-btn {
+    display: inline-flex;
+    margin-left: auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .sidebar-collapse-btn:hover { background: var(--bg-card-soft); color: var(--brand-brown); }
+
+  .app-sidebar { transition: width 0.2s ease, flex-basis 0.2s ease; }
+
+  .is-sidebar-collapsed .app-sidebar {
+    width: var(--sidebar-width-collapsed);
+    flex-basis: var(--sidebar-width-collapsed);
+    min-width: var(--sidebar-width-collapsed);
+  }
+
+  .is-sidebar-collapsed .sidebar-brand { flex-direction: column; padding-inline: 8px; gap: 10px; }
+  .is-sidebar-collapsed .sidebar-brand-text,
+  .is-sidebar-collapsed .sidebar-link-label,
+  .is-sidebar-collapsed .sidebar-user-copy,
+  .is-sidebar-collapsed .sidebar-logout,
+  .is-sidebar-collapsed .sidebar-wave { display: none; }
+  .is-sidebar-collapsed .sidebar-collapse-btn { margin-left: 0; transform: rotate(180deg); }
+  .is-sidebar-collapsed .sidebar-nav-group { font-size: 0; height: 0; padding: 0; margin: 6px 14px; border-top: 1px solid var(--border-soft); }
+  .is-sidebar-collapsed .sidebar-link { justify-content: center; padding-inline: 0; }
+  .is-sidebar-collapsed .sidebar-user-box { padding: 8px; align-items: center; }
+}

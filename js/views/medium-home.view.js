@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatBRL } from '../utils/format.js';
+import { escapeHtml, formatBRL, getGreeting } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 
@@ -19,8 +19,8 @@ export function renderMediumHomeView() {
 
   return `
     <section class="hero-banner hero-banner--medium">
-      <h1>Olá, ${escapeHtml(user?.nome || 'Médium')}! 🙏</h1>
-      <p>${isActive ? 'Seja bem-vindo(a) ao TUPTA.' : 'Cadastro Inativo — acesso restrito apenas à área pública.'}</p>
+      <h1>${getGreeting()}, ${escapeHtml(String(user?.nome || 'Médium').trim().split(/\s+/)[0])}</h1>
+      <p>${isActive ? 'Seja bem-vindo(a) à sua casa, o TUPTA.' : 'Cadastro Inativo — acesso restrito apenas à área pública.'}</p>
     </section>
 
     <div class="page-pad">
@@ -34,7 +34,7 @@ export function renderMediumHomeView() {
 
       <div class="medium-home-grid">
         <div class="card fee-highlight-card">
-          <p class="fee-highlight-label">Minha Mensalidade</p>
+          <p class="fee-highlight-label">Minha mensalidade</p>
           <p class="fee-highlight-amount">${formatBRL(fee.valorTotal)}</p>
           <div class="fee-highlight-meta">
             <span>Vencimento: dia ${fee.vencimentoDia}</span>
@@ -44,7 +44,7 @@ export function renderMediumHomeView() {
             </span>
           </div>
           <button type="button" class="btn-primary" id="btn-view-fee-details">
-            <span>Ver Detalhes</span>
+            <span>Ver detalhes</span>
             <span class="btn-arrow">${icons.arrowRight}</span>
           </button>
         </div>
@@ -58,17 +58,18 @@ export function renderMediumHomeView() {
 
             <button type="button" class="quick-tile" data-go="profile">
               <span class="quick-tile-icon">${icons.sparkles}</span>
-              <span>Ervas &amp; Diário</span>
+              <span>Ervas e diário</span>
             </button>
 
             <button type="button" class="quick-tile" data-go="direcao">
               <span class="quick-tile-icon">${icons.message}</span>
-              <span>Direção ${store.getUnreadDirectionRepliesCount() > 0 ? `(${store.getUnreadDirectionRepliesCount()})` : ''}</span>
+              <span>Direção</span>
+              ${store.getUnreadDirectionRepliesCount() > 0 ? `<span class="quick-tile-badge" aria-label="${store.getUnreadDirectionRepliesCount()} novas">${store.getUnreadDirectionRepliesCount()}</span>` : ''}
             </button>
           </div>
 
           <h2 class="section-title">
-            <span class="section-title-left">${icons.megaphone} Últimos Comunicados</span>
+            <span class="section-title-left">${icons.megaphone} Último comunicado</span>
             <button type="button" data-go="comunicados" aria-label="Ver todos os comunicados">${icons.chevronRight}</button>
           </h2>
 
