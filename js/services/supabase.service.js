@@ -1,4 +1,10 @@
-import { getSupabaseClient, isSupabaseConfigured, createIsolatedAuthClient, SUPABASE_URL } from '../supabase-config.js';
+import {
+  getSupabaseClient,
+  initializeSupabase,
+  isSupabaseConfigured,
+  createIsolatedAuthClient,
+  SUPABASE_URL
+} from '../supabase-config.js';
 
 const PIX_RECEIPT_MAX_BYTES = 5 * 1024 * 1024;
 const PIX_RECEIPT_EXT_MIME = {
@@ -294,7 +300,7 @@ export const supabaseService = {
   },
 
   async syncPublicData() {
-    const client = getSupabaseClient();
+    const client = getSupabaseClient() || (await initializeSupabase());
     if (!client) return;
 
     const [{ data: eventos }, { data: comunicados }] = await Promise.all([
@@ -525,7 +531,14 @@ export const supabaseService = {
   },
 
   async submitPreCadastro({ nome, telefone, email, mensagem }) {
-    const client = getSupabaseClient();
+    let client = getSupabaseClient();
+    if (!client && isSupabaseConfigured()) {
+      try {
+        client = await initializeSupabase();
+      } catch (error) {
+        return { ok: false, error: `Não foi possível conectar ao Supabase: ${error.message}` };
+      }
+    }
     const record = {
       id: `pre-${Date.now()}`,
       nome: nome.trim(),
@@ -609,7 +622,7 @@ export const supabaseService = {
       return { ok: true, email: cleanEmail, password: cleanPass, id: target.id, localOnly: true };
     }
 
-    const isoClient = createIsolatedAuthClient();
+    const isoClient = await createIsolatedAuthClient();
     const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
     const targetRole = target.role || 'medium';
     const targetFuncao = target.funcao || (targetRole === 'pre_medium' ? 'Pré-Médium' : 'Médium de Corrente');
@@ -753,7 +766,7 @@ export const supabaseService = {
         return { ok: false, error: 'A senha de acesso deve ter pelo menos 6 caracteres.' };
       }
 
-      const isoClient = createIsolatedAuthClient();
+      const isoClient = await createIsolatedAuthClient();
       const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
       const { data: signUpData, error: signUpErr } = await isoClient.auth.signUp({
         email: cleanEmail,

@@ -2,7 +2,7 @@ import { icons } from '../utils/icons.js';
 import { escapeHtml } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
-import { supabase, isSupabaseConfigured } from '../supabase-config.js';
+import { initializeSupabase, isSupabaseConfigured } from '../supabase-config.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
 
@@ -117,10 +117,17 @@ export function bindLoginEvents(container) {
 
   container.querySelector('#btn-public-area')?.addEventListener('click', async () => {
     showAlert('');
-    if (isSupabaseConfigured()) {
-      await supabaseService.syncPublicData();
-    }
     router.navigate('public-area');
+    if (isSupabaseConfigured()) {
+      supabaseService.syncPublicData()
+        .then(() => {
+          if (router.current === 'public-area') router.render();
+        })
+        .catch((error) => {
+          console.warn('Não foi possível atualizar a área pública:', error);
+          showToast('Não foi possível atualizar os dados públicos agora.');
+        });
+    }
   });
 
   container.querySelector('#login-form')?.addEventListener('submit', async (e) => {
@@ -130,9 +137,27 @@ export function bindLoginEvents(container) {
     const password = container.querySelector('#login-pass').value;
     const submitBtn = container.querySelector('#btn-login-submit');
 
-    if (isSupabaseConfigured() && supabase) {
+    if (isSupabaseConfigured()) {
       submitBtn.disabled = true;
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      let client;
+      try {
+        client = await initializeSupabase();
+      } catch (error) {
+        submitBtn.disabled = false;
+        const msg = 'Não foi possível conectar ao serviço de autenticação. Tente novamente.';
+        console.warn('Falha ao carregar o cliente Supabase para login:', error);
+        showAlert(msg);
+        showToast(msg);
+        return;
+      }
+
+      if (!client) {
+        submitBtn.disabled = false;
+        showAlert('Serviço de autenticação indisponível.');
+        return;
+      }
+
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
 
       if (error || !data?.user) {
         submitBtn.disabled = false;
@@ -144,14 +169,14 @@ export function bindLoginEvents(container) {
         return;
       }
 
-      const { data: profile, error: profError } = await supabase
+      const { data: profile, error: profError } = await client
         .from('profiles')
         .select('*')
         .eq('id', data.user.id)
         .single();
 
       if (profError || !profile) {
-        await supabase.auth.signOut().catch(() => null);
+        await client.auth.signOut().catch(() => null);
         store.logout();
         submitBtn.disabled = false;
         showAlert('Perfil não encontrado. Procure a direção do TUPTA.');
@@ -160,7 +185,7 @@ export function bindLoginEvents(container) {
 
       // REGRA CRÍTICA (TUPTA-04): Bloqueio imediato de usuário inativo
       if (profile.status === 'inativo') {
-        await supabase.auth.signOut().catch(() => null);
+        await client.auth.signOut().catch(() => null);
         store.logout();
         submitBtn.disabled = false;
         const inactiveMsg = 'Seu acesso está temporariamente inativo. Procure a direção do TUPTA.';
@@ -228,15 +253,23 @@ export function bindLoginEvents(container) {
           ev.preventDefault();
           const email = root.querySelector('#forgot-email').value.trim();
 
-          if (isSupabaseConfigured() && supabase) {
-            const { error } = await supabase.auth.resetPasswordForEmail(email, {
-              redirectTo: window.location.origin
-            });
-            close();
-            if (error) {
-              showToast(`Erro ao enviar: ${error.message}`);
-            } else {
-              showToast('Link de recuperação enviado para o seu e-mail!');
+          if (isSupabaseConfigured()) {
+            try {
+              const client = await initializeSupabase();
+              if (!client) throw new Error('Serviço de autenticação indisponível.');
+              const { error } = await client.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin
+              });
+              close();
+              if (error) {
+                showToast(`Erro ao enviar: ${error.message}`);
+              } else {
+                showToast('Link de recuperação enviado para o seu e-mail!');
+              }
+            } catch (error) {
+              close();
+              console.warn('Falha ao solicitar recuperação de senha:', error);
+              showToast('Não foi possível enviar o link de recuperação. Tente novamente.');
             }
             return;
           }
@@ -376,8 +409,21 @@ export function bindResetPasswordEvents(container) {
     resetTargetEmail = email;
     const redirectTo = typeof window !== 'undefined' ? window.location.href.split('#')[0].split('?')[0] : undefined;
 
-    if (isSupabaseConfigured() && supabase) {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+    if (isSupabaseConfigured()) {
+      let client;
+      try {
+        client = await initializeSupabase();
+      } catch (error) {
+        console.warn('Falha ao carregar o cliente Supabase para recuperação:', error);
+        showResetAlert('Não foi possível conectar ao serviço de autenticação. Tente novamente.', true);
+        return;
+      }
+      if (!client) {
+        showResetAlert('Serviço de autenticação indisponível.', true);
+        return;
+      }
+
+      const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
       if (error) {
         showResetAlert(`Erro ao enviar link: ${error.message}`, true);
         showToast(`Erro ao enviar: ${error.message}`);
@@ -409,8 +455,23 @@ export function bindResetPasswordEvents(container) {
     const submitBtn = container.querySelector('#btn-reset-submit');
     if (submitBtn) submitBtn.disabled = true;
 
-    if (isSupabaseConfigured() && supabase) {
-      const { error } = await supabase.auth.updateUser({ password: novaSenha });
+    if (isSupabaseConfigured()) {
+      let client;
+      try {
+        client = await initializeSupabase();
+      } catch (error) {
+        if (submitBtn) submitBtn.disabled = false;
+        console.warn('Falha ao carregar o cliente Supabase para redefinição:', error);
+        showResetAlert('Não foi possível conectar ao serviço de autenticação. Tente novamente.', true);
+        return;
+      }
+      if (!client) {
+        if (submitBtn) submitBtn.disabled = false;
+        showResetAlert('Serviço de autenticação indisponível.', true);
+        return;
+      }
+
+      const { error } = await client.auth.updateUser({ password: novaSenha });
       if (submitBtn) submitBtn.disabled = false;
       if (error) {
         showResetAlert(`Não foi possível atualizar a senha: ${error.message}`, true);

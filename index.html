@@ -15,10 +15,20 @@
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/svg+xml" href="./assets/logo-tupta.svg" />
+  <link rel="preload" as="image" href="./assets/banner-hero.jpg" fetchpriority="high" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://esm.sh" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
+  />
+  <noscript>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </noscript>
 
   <link rel="stylesheet" href="./css/tokens.css" />
   <link rel="stylesheet" href="./css/base.css" />
@@ -28,7 +38,12 @@
 </head>
 <body>
   <div id="app" class="app-frame">
-    <!-- Conteúdo renderizado via JS modular -->
+    <div class="app-startup" role="status" aria-live="polite">
+      <img src="./assets/logo-tupta.png" width="64" height="64" alt="" />
+      <strong>TUPTA</strong>
+      <span>Preparando o aplicativo...</span>
+      <span class="app-startup-indicator" aria-hidden="true"></span>
+    </div>
   </div>
 
   <div id="modal-root" class="modal-root" aria-hidden="true"></div>

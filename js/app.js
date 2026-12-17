@@ -1,6 +1,6 @@
 import { store } from './store.js';
 import { router } from './router.js';
-import { supabase, isSupabaseConfigured } from './supabase-config.js';
+import { supabase, initializeSupabase, isSupabaseConfigured } from './supabase-config.js';
 import { supabaseService } from './services/supabase.service.js';
 import { renderAppShell, bindShellEvents, openModal, showToast, enhanceForms } from './components/shell.js';
 import {
@@ -180,52 +180,75 @@ function renderScreen(route) {
 }
 
 async function bootstrap() {
-  if (isSupabaseConfigured() && supabase) {
-    supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        navigateToResetPasswordScreen();
-      } else if (event === 'SIGNED_OUT') {
-        store.logout();
-        router.navigate('public-area', { resetHistory: true });
-      } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
-        try {
-          const res = await store.loadSessionFromSupabase();
-          if (res.status === 'authenticated') {
-            await supabaseService.syncAuthenticatedData();
-            router.navigate(
-              res.profile?.role === 'admin' ? 'admin-dashboard' : 'medium-home',
-              { resetHistory: true }
-            );
-          } else if (res.status === 'inactive') {
-            setAuthNotice(res.message);
-            router.navigate('login', { resetHistory: true });
-          }
-        } catch (err) {
-          console.warn('Erro ao sincronizar sessão SIGNED_IN:', err);
-        }
-      }
-    });
+  if (isSupabaseConfigured()) {
+    router.current = 'public-area';
+    router.history = [];
+    router.onRender = renderScreen;
+    renderScreen('public-area');
 
     try {
-      const sessionRes = await store.loadSessionFromSupabase();
-      if (sessionRes.status === 'authenticated') {
-        await supabaseService.syncAuthenticatedData();
-        store.executarVerificacaoLembretesAutomaticos();
-      } else {
-        if (sessionRes.status === 'inactive') {
-          setAuthNotice(sessionRes.message);
+      const client = await initializeSupabase();
+      client.auth.onAuthStateChange(async (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          navigateToResetPasswordScreen();
+        } else if (event === 'SIGNED_OUT') {
+          store.logout();
+          router.navigate('public-area', { resetHistory: true });
+        } else if ((event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') && session?.user) {
+          try {
+            const res = await store.loadSessionFromSupabase();
+            if (res.status === 'authenticated') {
+              await supabaseService.syncAuthenticatedData();
+              router.navigate(
+                res.profile?.role === 'admin' ? 'admin-dashboard' : 'medium-home',
+                { resetHistory: true }
+              );
+            } else if (res.status === 'inactive') {
+              setAuthNotice(res.message);
+              router.navigate('login', { resetHistory: true });
+            }
+          } catch (err) {
+            console.warn('Erro ao sincronizar sessão SIGNED_IN:', err);
+          }
         }
-        await supabaseService.syncPublicData();
+      });
+
+      const sessionRes = await store.loadSessionFromSupabase();
+      if (sessionRes.status === 'inactive') {
+        setAuthNotice(sessionRes.message);
       }
+
+      router.init(renderScreen);
+
+      const syncPromise = store.state.user
+        ? supabaseService.syncAuthenticatedData()
+        : supabaseService.syncPublicData();
+      syncPromise
+        .then(() => {
+          if (store.state.user) {
+            store.executarVerificacaoLembretesAutomaticos();
+          }
+          router.render();
+        })
+        .catch((err) => {
+          console.warn('Erro ao sincronizar dados iniciais do Supabase:', err);
+          router.render();
+        });
     } catch (err) {
       console.warn('Erro ao inicializar sessão Supabase:', err);
+      router.current = 'public-area';
+      router.history = [];
+      router.onRender = renderScreen;
+      router.render();
+      showToast('Não foi possível conectar ao serviço de autenticação. Tente novamente.');
     }
+  } else {
+    router.init(renderScreen);
   }
 
-  if (store.state.user) {
+  if (store.state.user && !isSupabaseConfigured()) {
     store.executarVerificacaoLembretesAutomaticos();
   }
-  router.init(renderScreen);
   if (
     window.location.hash.includes('type=recovery') ||
     window.location.search.includes('type=recovery')

@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './supabase-config.js';
+import { initializeSupabase, isSupabaseConfigured } from './supabase-config.js';
 
 const STORAGE_KEY = 'tupta_app_demo_v2';
 
@@ -1113,7 +1113,10 @@ export const store = {
   },
 
   async loadSessionFromSupabase() {
-    if (!isSupabaseConfigured() || !supabase) return { status: 'demo' };
+    if (!isSupabaseConfigured()) return { status: 'demo' };
+
+    const supabase = await initializeSupabase();
+    if (!supabase) return { status: 'demo' };
 
     const { data, error } = await supabase.auth.getSession();
     if (error || !data?.session?.user) {
@@ -1161,7 +1164,12 @@ export const store = {
   },
 
   async signOutSupabase() {
-    if (isSupabaseConfigured() && supabase) {
+    if (isSupabaseConfigured()) {
+      const supabase = await initializeSupabase();
+      if (!supabase) {
+        this.logout();
+        return;
+      }
       await supabase.auth.signOut().catch(() => null);
     }
     this.logout();

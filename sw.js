@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tupta-app-shell-v15';
+const CACHE_NAME = 'tupta-app-shell-v16';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -32,7 +32,8 @@ const APP_SHELL_ASSETS = [
   './js/views/medium-home.view.js',
   './js/views/mediuns.view.js',
   './js/views/public.view.js',
-  './js/views/secondary.view.js'
+  './js/views/secondary.view.js',
+  './assets/banner-hero.jpg'
 ];
 
 self.addEventListener('install', (event) => {
