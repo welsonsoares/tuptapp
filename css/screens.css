@@ -1380,3 +1380,568 @@
 }
 
 .section-title > button { min-width: var(--touch-min); min-height: var(--touch-min); display: inline-flex; align-items: center; justify-content: center; }
+
+
+/* ==========================================================================
+   REDESIGN VISUAL — ÁREA ABERTA (TUPTA)
+   Identidade acolhedora, elegante e responsiva (320px → 1440px+)
+   ========================================================================== */
+
+.public-shell--redesign {
+  background: var(--bg-app);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A. Cabeçalho */
+.public-topbar--redesign {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(251, 247, 240, 0.94);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(212, 163, 56, 0.28);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.public-topbar--redesign .public-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.public-brand-logo {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.public-brand-text {
+  min-width: 0;
+}
+
+.public-topbar--redesign .public-brand-title {
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--brand-brown-dark);
+  line-height: 1.2;
+}
+
+.public-topbar--redesign .public-brand-sub {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.btn-public-access {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--brand-brown);
+  font-family: var(--font-sans);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  flex-shrink: 0;
+}
+
+.btn-public-access:hover {
+  background: var(--brand-brown-soft);
+  border-color: var(--brand-gold);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-public-access svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* B. Banner Principal / Boas-vindas */
+.public-main--redesign {
+  flex: 1;
+  width: 100%;
+}
+
+.public-hero--redesign {
+  position: relative;
+  background-color: var(--brand-brown-dark);
+  background-image: url('../assets/banner-conga.svg');
+  background-size: cover;
+  background-position: center;
+  padding: 48px 20px 52px;
+  text-align: center;
+  overflow: hidden;
+  border-bottom: 3px solid var(--brand-gold);
+}
+
+.public-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(61, 34, 14, 0.84) 0%, rgba(82, 46, 19, 0.90) 100%);
+  pointer-events: none;
+}
+
+.public-hero-inner {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.public-hero-badge {
+  display: inline-block;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brand-gold-bright);
+  border: 1px solid rgba(232, 186, 70, 0.45);
+  background: rgba(82, 46, 19, 0.55);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  margin-bottom: 18px;
+}
+
+.public-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  font-weight: 700;
+  color: #FFFDF9;
+  line-height: 1.2;
+  margin: 0 0 14px;
+}
+
+.public-hero-text {
+  font-size: clamp(0.95rem, 1.8vw, 1.1rem);
+  line-height: 1.6;
+  color: rgba(255, 253, 249, 0.9);
+  margin: 0 auto 28px;
+  max-width: 580px;
+}
+
+.public-hero-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-hero-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 12px 26px;
+  border-radius: var(--radius-pill);
+  border: none;
+  background: var(--brand-gold);
+  color: var(--brand-brown-dark);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-hero-gold:hover {
+  background: var(--brand-gold-bright);
+  transform: translateY(-1px);
+}
+
+.btn-hero-gold svg {
+  width: 18px;
+  height: 18px;
+}
+
+.public-hero-subtext {
+  font-size: 0.82rem;
+  color: rgba(255, 253, 249, 0.78);
+}
+
+/* Container Geral */
+.public-container {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 16px 12px;
+}
+
+.public-section {
+  margin-bottom: 32px;
+}
+
+.public-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.public-section-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand-gold);
+}
+
+.public-section-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.public-section-heading {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  color: var(--brand-brown-dark);
+  margin: 0;
+}
+
+/* C. Card Próxima Gira */
+.next-gira-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  cursor: pointer;
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.next-gira-card:hover {
+  border-color: var(--brand-gold);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.next-gira-date-pill {
+  min-width: 68px;
+  height: 74px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  background: var(--brand-brown);
+  color: #FFFDF9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.next-gira-date-pill strong {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.next-gira-date-pill span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--brand-gold-bright);
+  margin-top: 4px;
+}
+
+.next-gira-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.next-gira-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 700;
+  color: var(--brand-brown-dark);
+  margin-bottom: 4px;
+}
+
+.next-gira-meta {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.next-gira-sep {
+  color: var(--brand-gold);
+}
+
+.next-gira-fila-tag {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-gold-soft);
+  color: var(--brand-brown-dark);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.next-gira-arrow {
+  color: var(--brand-gold);
+  flex-shrink: 0;
+}
+
+.next-gira-footer {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.public-link-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  padding: 6px 2px;
+  color: var(--brand-brown);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color var(--transition-fast);
+}
+
+.public-link-gold:hover {
+  color: var(--brand-gold);
+}
+
+.public-link-gold svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* D. Informações Importantes */
+.info-nav-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.info-nav-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast), transform var(--transition-fast);
+}
+
+.info-nav-card:hover {
+  border-color: var(--brand-gold);
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+}
+
+.info-nav-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card-soft);
+  color: var(--brand-brown);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.info-nav-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.info-nav-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.info-nav-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--brand-brown-dark);
+}
+
+.info-nav-desc {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.info-nav-arrow {
+  color: var(--brand-gold);
+  flex-shrink: 0;
+}
+
+/* Avisos */
+.public-notice-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+}
+
+/* E. Acesso à área dos médiuns */
+.medium-cta-card {
+  background: var(--brand-brown-dark);
+  border: 1px solid rgba(212, 163, 56, 0.35);
+  border-radius: var(--radius-xl);
+  padding: 36px 24px;
+  text-align: center;
+  color: #FFFDF9;
+  box-shadow: var(--shadow-card);
+}
+
+.medium-cta-icon {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(212, 163, 56, 0.16);
+  color: var(--brand-gold-bright);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.medium-cta-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.medium-cta-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: #FFFDF9;
+}
+
+.medium-cta-text {
+  font-size: 0.98rem;
+  color: rgba(255, 253, 249, 0.86);
+  margin: 0 0 22px;
+}
+
+/* F. Rodapé */
+.public-footer-redesign {
+  padding: 18px 20px 28px;
+  text-align: center;
+}
+
+.public-footer-divider {
+  max-width: 220px;
+  height: 1px;
+  margin: 0 auto 14px;
+  background: linear-gradient(90deg, transparent 0%, var(--brand-gold) 50%, transparent 100%);
+}
+
+.public-footer-copy {
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.public-modal-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.public-modal-label {
+  color: var(--brand-brown-dark);
+}
+
+.public-fila-ready {
+  border-left: 3px solid var(--brand-gold);
+}
+
+/* Responsividade */
+@media (min-width: 768px) {
+  .public-topbar--redesign {
+    padding: 14px 32px;
+  }
+
+  .public-brand-logo {
+    width: 50px;
+    height: 50px;
+  }
+
+  .public-hero--redesign {
+    padding: 68px 32px 72px;
+  }
+
+  .public-container {
+    padding: 36px 28px 16px;
+  }
+
+  .info-nav-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .info-nav-card {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .info-nav-arrow {
+    align-self: flex-end;
+    margin-top: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .public-topbar--redesign .public-brand-sub {
+    display: none;
+  }
+
+  .btn-public-access span {
+    display: none;
+  }
+
+  .next-gira-card {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .next-gira-date-pill {
+    min-width: 58px;
+    height: 64px;
+  }
+}
