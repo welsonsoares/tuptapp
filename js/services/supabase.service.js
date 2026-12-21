@@ -1421,6 +1421,57 @@ export const supabaseService = {
     return { ok: true, record };
   },
 
+  async updateCalendarEvent(id, { data, titulo, horario, tipo, descricao, visibilidade }) {
+    const record = store.state.eventos.find((event) => event.id === id);
+    if (!record) return { ok: false, error: 'Evento não encontrado.' };
+
+    const updates = {
+      data,
+      titulo: titulo.trim(),
+      horario: (horario || '').trim(),
+      tipo: tipo || 'gira',
+      descricao: (descricao || '').trim(),
+      visibilidade: visibilidade || 'publico'
+    };
+
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: updated, error } = await client
+        .from('eventos_calendario')
+        .update(updates)
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!updated) return { ok: false, error: 'Evento não encontrado ou sem permissão para editá-lo.' };
+    }
+
+    Object.assign(record, updates);
+    store.state.eventos.sort((a, b) => a.data.localeCompare(b.data));
+    store.save();
+    return { ok: true, record };
+  },
+
+  async deleteCalendarEvent(id) {
+    const exists = store.state.eventos.some((event) => event.id === id);
+    if (!exists) return { ok: false, error: 'Evento não encontrado.' };
+
+    const client = getSupabaseClient();
+    if (client) {
+      const { data: deleted, error } = await client
+        .from('eventos_calendario')
+        .delete()
+        .eq('id', id)
+        .select('id');
+      if (error) return { ok: false, error: error.message };
+      if (!deleted?.length) return { ok: false, error: 'Evento não encontrado ou sem permissão para excluí-lo.' };
+    }
+
+    store.state.eventos = store.state.eventos.filter((event) => event.id !== id);
+    store.save();
+    return { ok: true };
+  },
+
   async createComunicado({ titulo, resumo, imagem, visibilidade }) {
     const hoje = new Date().toISOString().slice(0, 10);
     const record = {

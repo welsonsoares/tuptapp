@@ -850,6 +850,26 @@
   font-weight: 800;
 }
 
+.calendar-event-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.calendar-event-modal-actions .btn-secondary {
+  width: auto;
+  min-height: 44px;
+  flex: 1 1 140px;
+  justify-content: center;
+}
+
+.calendar-event-modal-actions .calendar-event-delete-btn,
+.calendar-event-modal-actions .calendar-event-delete-btn:hover {
+  color: var(--danger);
+  border-color: rgba(184, 51, 42, 0.35);
+  background: var(--danger-bg);
+}
+
 .event-info p {
   margin: 2px 0 0;
   font-size: 0.8rem;

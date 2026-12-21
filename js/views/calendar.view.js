@@ -5,6 +5,138 @@ import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
 import { router } from '../router.js';
 
+function renderCalendarEventForm(event = null) {
+  const isEditing = Boolean(event);
+  const tipo = event?.tipo || 'gira';
+  const visibilidade = event?.visibilidade || 'publico';
+
+  return `
+    <form id="calendar-event-form" class="login-form">
+      <div class="input-group">
+        <label class="input-label" for="ev-titulo">Título do Evento *</label>
+        <div class="input-box"><input id="ev-titulo" type="text" value="${escapeHtml(event?.titulo || '')}" placeholder="Ex.: Gira de Caboclos" required /></div>
+      </div>
+      <div class="input-group">
+        <label class="input-label" for="ev-data">Data *</label>
+        <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(event?.data || `${store.state.selectedCalendarMonth}-15`)}" required /></div>
+      </div>
+      ${
+        isEditing
+          ? `
+        <div class="input-group">
+          <label class="input-label" for="ev-horario">Horário e abertura dos portões</label>
+          <div class="input-box"><input id="ev-horario" type="text" value="${escapeHtml(event.horario || '')}" placeholder="19:00 · Portões às 18:30" /></div>
+        </div>
+      `
+          : `
+        <div class="input-group">
+          <label class="input-label" for="ev-horario">Horário de início (24 h)</label>
+          <div class="input-box"><input id="ev-horario" type="time" step="60" lang="pt-BR" placeholder="19:00" /></div>
+        </div>
+        <div class="input-group">
+          <label class="input-label" for="ev-portoes">Abertura dos portões (24 h, opcional)</label>
+          <div class="input-box"><input id="ev-portoes" type="time" step="60" lang="pt-BR" placeholder="18:30" /></div>
+        </div>
+      `
+      }
+      <div class="input-group">
+        <label class="input-label" for="ev-tipo">Tipo</label>
+        <div class="input-box">
+          <select id="ev-tipo">
+            <option value="gira" ${tipo === 'gira' ? 'selected' : ''}>Gira</option>
+            <option value="reuniao" ${tipo === 'reuniao' ? 'selected' : ''}>Reunião</option>
+            <option value="evento" ${tipo === 'evento' ? 'selected' : ''}>Evento / Festa</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label" for="ev-visibilidade">Visibilidade</label>
+        <div class="input-box">
+          <select id="ev-visibilidade">
+            <option value="publico" ${visibilidade === 'publico' ? 'selected' : ''}>Público (Consulentes e Médiuns)</option>
+            <option value="mediuns" ${visibilidade === 'mediuns' ? 'selected' : ''}>Interno (Apenas Médiuns Ativos)</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label" for="ev-descricao">Descrição</label>
+        <div class="input-box input-box--textarea"><textarea id="ev-descricao" placeholder="Orientações e detalhes...">${escapeHtml(event?.descricao || '')}</textarea></div>
+      </div>
+      <button type="submit" class="btn-primary btn-primary--centered">${isEditing ? 'Salvar Alterações' : 'Salvar Evento'}</button>
+    </form>
+  `;
+}
+
+function bindCalendarEventForm(root, close, event = null) {
+  root.querySelector('#calendar-event-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const submitButton = form.querySelector('[type="submit"]');
+    const inicio = form.querySelector('#ev-horario').value;
+    const portoes = form.querySelector('#ev-portoes')?.value;
+    const values = {
+      titulo: form.querySelector('#ev-titulo').value,
+      data: form.querySelector('#ev-data').value,
+      horario: event ? inicio : inicio && portoes ? `${inicio} · Portões às ${portoes}` : inicio,
+      tipo: form.querySelector('#ev-tipo').value,
+      visibilidade: form.querySelector('#ev-visibilidade').value,
+      descricao: form.querySelector('#ev-descricao').value
+    };
+
+    submitButton.disabled = true;
+    const result = event
+      ? await supabaseService.updateCalendarEvent(event.id, values)
+      : await supabaseService.createCalendarEvent(values);
+    close();
+    if (!result.ok) {
+      showToast(`Erro: ${result.error}`);
+      return;
+    }
+
+    router.render();
+    showToast(event ? 'Evento atualizado no calendário!' : 'Evento publicado no calendário!');
+  });
+}
+
+function openCalendarEventEditor(event) {
+  openModal({
+    title: 'Editar Evento do Calendário',
+    bodyHtml: renderCalendarEventForm(event),
+    onMount: (root, close) => bindCalendarEventForm(root, close, event)
+  });
+}
+
+function openCalendarEventDeleteConfirmation(event) {
+  openModal({
+    title: 'Excluir Evento',
+    bodyHtml: `
+      <div class="list-stack">
+        <p>Deseja excluir <strong>${escapeHtml(event.titulo)}</strong> do calendário da casa? Esta ação não pode ser desfeita.</p>
+        <div class="calendar-event-modal-actions">
+          <button type="button" class="btn-secondary" data-close-modal>Cancelar</button>
+          <button type="button" class="btn-chip calendar-event-delete-btn" id="btn-confirm-delete-event">Excluir Evento</button>
+        </div>
+      </div>
+    `,
+    onMount: (root, close) => {
+      root.querySelector('#btn-confirm-delete-event')?.addEventListener('click', async (e) => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        const result = await supabaseService.deleteCalendarEvent(event.id);
+        if (!result.ok) {
+          button.disabled = false;
+          showToast(`Erro: ${result.error}`);
+          return;
+        }
+
+        close();
+        router.render();
+        showToast('Evento excluído do calendário.');
+      });
+    }
+  });
+}
+
 export function renderCalendarView() {
   const ym = store.state.selectedCalendarMonth;
   const [year, month] = ym.split('-').map(Number);
@@ -206,74 +338,8 @@ export function bindCalendarEvents(container) {
   container.querySelector('#btn-new-event')?.addEventListener('click', () => {
     openModal({
       title: 'Novo Evento no Calendário',
-      bodyHtml: `
-        <form id="new-event-form" class="login-form">
-          <div class="input-group">
-            <label class="input-label">Título do Evento *</label>
-            <div class="input-box"><input id="ev-titulo" type="text" placeholder="Ex.: Gira de Caboclos" required /></div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Data *</label>
-            <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(store.state.selectedCalendarMonth)}-15" required /></div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Horário de início (24 h)</label>
-            <div class="input-box"><input id="ev-horario" type="time" step="60" lang="pt-BR" placeholder="19:00" /></div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Abertura dos portões (24 h, opcional)</label>
-            <div class="input-box"><input id="ev-portoes" type="time" step="60" lang="pt-BR" placeholder="18:30" /></div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Tipo</label>
-            <div class="input-box">
-              <select id="ev-tipo">
-                <option value="gira">Gira</option>
-                <option value="reuniao">Reunião</option>
-                <option value="evento">Evento / Festa</option>
-              </select>
-            </div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Visibilidade</label>
-            <div class="input-box">
-              <select id="ev-visibilidade">
-                <option value="publico">Público (Consulentes e Médiuns)</option>
-                <option value="mediuns">Interno (Apenas Médiuns Ativos)</option>
-              </select>
-            </div>
-          </div>
-          <div class="input-group">
-            <label class="input-label">Descrição</label>
-            <div class="input-box input-box--textarea"><textarea id="ev-descricao" placeholder="Orientações e detalhes..."></textarea></div>
-          </div>
-          <button type="submit" class="btn-primary btn-primary--centered">Salvar Evento</button>
-        </form>
-      `,
-      onMount: (root, close) => {
-        root.querySelector('#new-event-form')?.addEventListener('submit', async (ev) => {
-          ev.preventDefault();
-          const res = await supabaseService.createCalendarEvent({
-            titulo: root.querySelector('#ev-titulo').value,
-            data: root.querySelector('#ev-data').value,
-            horario: (() => {
-              const inicio = root.querySelector('#ev-horario').value;
-              const portoes = root.querySelector('#ev-portoes')?.value;
-              return inicio && portoes ? `${inicio} · Portões às ${portoes}` : inicio;
-            })(),
-            tipo: root.querySelector('#ev-tipo').value,
-            visibilidade: root.querySelector('#ev-visibilidade').value,
-            descricao: root.querySelector('#ev-descricao').value
-          });
-          close();
-          if (!res.ok) {
-            showToast(`Erro: ${res.error}`);
-            return;
-          }
-          router.render();
-          showToast('Evento publicado no calendário!');
-        });
-      }
+      bodyHtml: renderCalendarEventForm(),
+      onMount: (root, close) => bindCalendarEventForm(root, close)
     });
   });
 
@@ -301,6 +367,7 @@ export function bindCalendarEvents(container) {
     btn.addEventListener('click', () => {
       const ev = store.state.eventos.find((item) => item.id === btn.dataset.eventId);
       if (!ev) return;
+      const isAdmin = store.state.user?.perfil === 'admin';
       openModal({
         title: ev.titulo,
         bodyHtml: `
@@ -310,8 +377,32 @@ export function bindCalendarEvents(container) {
               <strong>Horário:</strong> ${escapeHtml(formatHorarioEvento(ev.horario))}
             </div>
             <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${escapeHtml(ev.descricao)}</p>
+            ${
+              isAdmin
+                ? `
+              <div class="calendar-event-modal-actions">
+                <button type="button" class="btn-secondary" id="btn-edit-calendar-event">
+                  ${icons.pen}
+                  <span>Editar Evento</span>
+                </button>
+                <button type="button" class="btn-secondary calendar-event-delete-btn" id="btn-delete-calendar-event">
+                  ${icons.trash}
+                  <span>Excluir Evento</span>
+                </button>
+              </div>
+            `
+                : ''
+            }
           </div>
-        `
+        `,
+        onMount: (root) => {
+          root.querySelector('#btn-edit-calendar-event')?.addEventListener('click', () => {
+            openCalendarEventEditor(ev);
+          });
+          root.querySelector('#btn-delete-calendar-event')?.addEventListener('click', () => {
+            openCalendarEventDeleteConfirmation(ev);
+          });
+        }
       });
     });
   });

@@ -29,6 +29,8 @@ export function renderLoginView() {
           <img src="./assets/logo-tupta.svg" alt="Brasão TUPTA" class="login-logo" />
           <h1 class="login-title">TUPTA</h1>
           <p class="login-subtitle">Tenda de Umbanda<br />Pai Tomé das Almas</p>
+          <h2 class="login-access-title">Acesso ao Sistema</h2>
+          <div class="login-divider" aria-hidden="true"><span></span></div>
 
           <div id="login-alert-box" class="card-soft login-alert" ${authNotice ? '' : 'hidden'}>
             ${escapeHtml(authNotice)}
@@ -66,7 +68,7 @@ export function renderLoginView() {
 
           <div class="login-public-cta">
             <button type="button" id="btn-public-area" class="btn-secondary">
-              <span>${icons.sparkles}</span>
+              <span>${icons.usersGroup}</span>
               <span>Acesso Consulente / Visitante (Área Aberta)</span>
             </button>
           </div>
