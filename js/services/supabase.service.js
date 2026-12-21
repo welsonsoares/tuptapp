@@ -214,6 +214,11 @@ function generateTempPassword() {
 }
 import { store } from '../store.js';
 
+const PROFILE_PHOTOS_BUCKET = 'profile-photos';
+const PROFILE_PHOTO_PATH = (userId) => `${userId}/profile-picture`;
+const PROFILE_PHOTO_MAX_SIZE = 5 * 1024 * 1024;
+const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
 function mapProfileToMedium(p) {
   return {
     id: p.id,
@@ -297,6 +302,106 @@ export const supabaseService = {
 
   async signOut() {
     await store.signOutSupabase();
+  },
+
+  async updateOwnProfile({ nome, telefone, data_nascimento, endereco, cep }) {
+    const user = store.state.user;
+    if (!user?.uid || user.perfil !== 'medium') {
+      return { ok: false, error: 'Não foi possível identificar seu perfil.' };
+    }
+    if (!String(nome || '').trim()) {
+      return { ok: false, error: 'Informe seu nome completo.' };
+    }
+    const cepDigits = String(cep || '').replace(/\D/g, '');
+    if (cepDigits && cepDigits.length !== 8) {
+      return { ok: false, error: 'Informe um CEP válido com 8 números.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, error: 'Supabase não configurado. Seus dados não foram salvos.' };
+    }
+
+    const { data: profile, error } = await client
+      .from('profiles')
+      .update({
+        nome: String(nome).trim(),
+        telefone: String(telefone || '').trim() || null,
+        data_nascimento: String(data_nascimento || '').trim() || null,
+        endereco: String(endereco || '').trim() || null,
+        cep: cepDigits ? `${cepDigits.slice(0, 5)}-${cepDigits.slice(5)}` : null
+      })
+      .eq('id', user.uid)
+      .select('*')
+      .maybeSingle();
+
+    if (error) return { ok: false, error: error.message };
+    if (!profile) return { ok: false, error: 'Seu perfil não foi atualizado. Verifique se o cadastro está ativo.' };
+
+    store.setUserFromProfile(profile);
+    return { ok: true, profile };
+  },
+
+  async getOwnProfilePhotoUrl() {
+    const user = store.state.user;
+    if (!user?.uid || user.perfil !== 'medium') {
+      return { ok: false, error: 'Não foi possível identificar seu perfil.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, error: 'Supabase não configurado. A foto não pode ser carregada.' };
+    }
+
+    try {
+      const { data, error } = await client.storage
+        .from(PROFILE_PHOTOS_BUCKET)
+        .createSignedUrl(PROFILE_PHOTO_PATH(user.uid), 3600);
+
+      if (error) {
+        if (String(error.statusCode) === '404' && /object not found/i.test(error.message || '')) {
+          return { ok: true, url: null };
+        }
+        return { ok: false, error: error.message || 'Não foi possível carregar a foto.' };
+      }
+
+      return { ok: true, url: data?.signedUrl || null };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Não foi possível carregar a foto.' };
+    }
+  },
+
+  async uploadOwnProfilePhoto(file) {
+    const user = store.state.user;
+    if (!user?.uid || user.perfil !== 'medium' || !store.isActiveUser()) {
+      return { ok: false, error: 'Somente médiuns ativos podem atualizar a foto do perfil.' };
+    }
+    if (!file || !PROFILE_PHOTO_TYPES.has(file.type)) {
+      return { ok: false, error: 'Selecione uma imagem JPG, PNG ou WEBP.' };
+    }
+    if (file.size <= 0 || file.size > PROFILE_PHOTO_MAX_SIZE) {
+      return { ok: false, error: 'A imagem deve ter até 5 MB.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) {
+      return { ok: false, error: 'Supabase não configurado. A foto não foi enviada.' };
+    }
+
+    try {
+      const { error } = await client.storage
+        .from(PROFILE_PHOTOS_BUCKET)
+        .upload(PROFILE_PHOTO_PATH(user.uid), file, {
+          cacheControl: '3600',
+          contentType: file.type,
+          upsert: true
+        });
+
+      if (error) return { ok: false, error: error.message || 'Não foi possível enviar a foto.' };
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Não foi possível enviar a foto.' };
+    }
   },
 
   async syncPublicData() {

@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   email text,
   telefone text,
   data_nascimento date,
+  endereco text,
+  cep text,
   sexo text,
   role text NOT NULL DEFAULT 'consulente'
     CHECK (role IN ('consulente', 'pre_medium', 'medium', 'admin')),
@@ -29,6 +31,10 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   vencimento_dia integer NOT NULL DEFAULT 10 CHECK (vencimento_dia BETWEEN 1 AND 31),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS endereco text,
+  ADD COLUMN IF NOT EXISTS cep text;
 
 -- 1.2 Pré-cadastros públicos ("Quero entrar para a casa")
 CREATE TABLE IF NOT EXISTS public.pre_cadastros_consulentes (
@@ -638,6 +644,72 @@ VALUES
   ('comprovantes-pix', 'comprovantes-pix', false),
   ('assinaturas-digitais', 'assinaturas-digitais', false)
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'profile-photos',
+  'profile-photos',
+  false,
+  5242880,
+  ARRAY['image/jpeg', 'image/png', 'image/webp']
+)
+ON CONFLICT (id) DO UPDATE
+SET public = false,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- Bucket privado: cada médium acessa somente sua foto; admins podem consultar todas.
+DROP POLICY IF EXISTS "profile_photos_select_own_or_admin" ON storage.objects;
+CREATE POLICY "profile_photos_select_own_or_admin"
+  ON storage.objects FOR SELECT
+  TO authenticated
+  USING (
+    bucket_id = 'profile-photos'
+    AND (
+      public.is_admin()
+      OR (storage.foldername(name))[1] = auth.uid()::text
+    )
+  );
+
+DROP POLICY IF EXISTS "profile_photos_insert_own_or_admin" ON storage.objects;
+CREATE POLICY "profile_photos_insert_own_or_admin"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'profile-photos'
+    AND (
+      public.is_admin()
+      OR (
+        (storage.foldername(name))[1] = auth.uid()::text
+        AND public.is_active_medium_or_admin()
+      )
+    )
+  );
+
+DROP POLICY IF EXISTS "profile_photos_update_own_or_admin" ON storage.objects;
+CREATE POLICY "profile_photos_update_own_or_admin"
+  ON storage.objects FOR UPDATE
+  TO authenticated
+  USING (
+    bucket_id = 'profile-photos'
+    AND (
+      public.is_admin()
+      OR (
+        (storage.foldername(name))[1] = auth.uid()::text
+        AND public.is_active_medium_or_admin()
+      )
+    )
+  )
+  WITH CHECK (
+    bucket_id = 'profile-photos'
+    AND (
+      public.is_admin()
+      OR (
+        (storage.foldername(name))[1] = auth.uid()::text
+        AND public.is_active_medium_or_admin()
+      )
+    )
+  );
 
 -- Bucket: public-assets (leitura pública, escrita somente admin)
 DROP POLICY IF EXISTS "public_assets_read" ON storage.objects;

@@ -3,7 +3,7 @@ import { initializeSupabase, isSupabaseConfigured } from './supabase-config.js';
 const STORAGE_KEY = 'tupta_app_demo_v2';
 
 const initialSeed = {
-  user: null, // { uid, nome, email, perfil: 'admin' | 'medium', role: 'consulente' | 'pre_medium' | 'medium' | 'admin', status: 'ativo' | 'inativo', funcaoCasa, telefone, data_nascimento, sexo, orixas_guias, diario_espiritual }
+  user: null, // { uid, nome, email, perfil: 'admin' | 'medium', role: 'consulente' | 'pre_medium' | 'medium' | 'admin', status: 'ativo' | 'inativo', funcaoCasa, telefone, data_nascimento, endereco, cep, sexo, orixas_guias, diario_espiritual }
   selectedCompetencia: '2026-11',
   selectedCalendarMonth: '2026-11',
   selectedCalendarDay: 15,
@@ -1098,6 +1098,8 @@ export const store = {
       funcaoCasa: profile.funcao_casa || 'Médium em Desenvolvimento',
       telefone: profile.telefone || '',
       data_nascimento: profile.data_nascimento || '',
+      endereco: profile.endereco || '',
+      cep: profile.cep || '',
       sexo: profile.sexo || '',
       orixas_guias: profile.orixas_guias || {},
       diario_espiritual: profile.diario_espiritual || '',

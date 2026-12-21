@@ -599,6 +599,211 @@
   }
 }
 
+.medium-profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.medium-profile-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.medium-profile-heading-icon,
+.medium-profile-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--brand-brown);
+  background: var(--brand-gold-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.medium-profile-heading-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.medium-profile-heading-icon svg { width: 21px; height: 21px; }
+
+.medium-profile-heading h1 {
+  margin: 0;
+  color: var(--brand-brown-dark);
+  font-family: var(--font-title);
+  font-size: 1.35rem;
+}
+
+.medium-profile-heading p,
+.medium-profile-actions p,
+.medium-profile-help {
+  margin: 3px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.medium-profile-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.medium-profile-summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex-wrap: wrap;
+  padding: 20px;
+  border-top: 3px solid var(--brand-gold);
+}
+
+.medium-profile-avatar {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  overflow: hidden;
+}
+
+.medium-profile-avatar-placeholder {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.medium-profile-avatar-placeholder svg { width: 28px; height: 28px; }
+.medium-profile-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.medium-profile-avatar [hidden] { display: none !important; }
+
+.medium-profile-photo-trigger {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  color: #FFFDF9;
+  background: var(--brand-brown);
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+}
+
+.medium-profile-photo-trigger:hover { background: var(--brand-brown-dark); }
+.medium-profile-photo-trigger svg { width: 15px; height: 15px; }
+.medium-profile-photo-status { margin: -8px 0 0; color: var(--brand-brown-dark); font-size: 0.8rem; }
+
+.medium-profile-summary-copy { min-width: 0; flex: 1; }
+.medium-profile-eyebrow { color: var(--text-secondary); font-size: 0.75rem; font-weight: 700; }
+
+.medium-profile-summary h2 {
+  margin: 3px 0;
+  color: var(--brand-brown-dark);
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.medium-profile-summary p { margin: 0; color: var(--text-secondary); font-size: 0.86rem; }
+.medium-profile-data, .medium-profile-actions { display: flex; flex-direction: column; gap: 12px; }
+.medium-profile-data .section-title, .medium-profile-actions .section-title { margin: 0; }
+
+.medium-profile-data-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+}
+
+.medium-profile-data-list > div {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.medium-profile-data-list dt { color: var(--text-secondary); font-size: 0.82rem; font-weight: 700; }
+.medium-profile-data-list dd { margin: 0; color: var(--text-primary); font-size: 0.88rem; overflow-wrap: anywhere; }
+.medium-profile-edit { min-height: 48px; }
+.medium-profile-edit-icon {
+  display: grid;
+  flex: 0 0 44px;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  color: var(--brand-brown);
+  background: var(--brand-gold-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+}
+.medium-profile-edit-icon:hover { background: #FBE6BE; border-color: var(--brand-gold); }
+.medium-profile-edit-icon svg { width: 20px; height: 20px; }
+.medium-profile-actions { gap: 0; padding-block: 4px; }
+.medium-profile-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 4px;
+  color: var(--brand-brown-dark);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.medium-profile-action:last-child { border-bottom: 0; }
+.medium-profile-action:disabled { opacity: 0.55; }
+.medium-profile-action-icon {
+  display: grid;
+  flex: 0 0 42px;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--brand-brown);
+  background: var(--brand-gold-soft);
+  border-radius: var(--radius-md);
+}
+.medium-profile-action-icon svg { width: 20px; height: 20px; }
+.medium-profile-action-label { flex: 1; font-weight: 800; }
+.medium-profile-action > svg:last-child { width: 20px; height: 20px; color: var(--brand-brown); }
+.medium-profile-notice { display: flex; align-items: flex-start; gap: 12px; }
+.medium-profile-notice-icon { flex: 0 0 auto; color: var(--brand-brown); }
+.medium-profile-notice-icon svg { width: 24px; height: 24px; }
+.medium-profile-notice strong { color: var(--brand-brown-dark); font-size: 1rem; }
+.medium-profile-notice p { margin: 2px 0 0; color: var(--text-primary); font-size: 0.85rem; line-height: 1.45; }
+.medium-profile-notice-mark { margin-left: auto; color: var(--brand-gold); }
+.medium-profile-notice-mark svg { width: 26px; height: 26px; }
+.medium-profile-section-heading { margin: 2px 0 -4px; color: var(--brand-brown-dark); font-size: 1.05rem; }
+
+@media (min-width: 720px) {
+  .medium-profile-overview { max-width: 920px; }
+}
+
+@media (max-width: 420px) {
+  .medium-profile-summary {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) 40px;
+    grid-template-rows: auto auto;
+    gap: 8px 10px;
+    padding: 16px;
+  }
+  .medium-profile-avatar { width: 54px; height: 54px; }
+  .medium-profile-summary .medium-profile-avatar { grid-column: 1; grid-row: 1 / span 2; }
+  .medium-profile-summary-copy { grid-column: 2; grid-row: 1; }
+  .medium-profile-summary .badge { grid-column: 2; grid-row: 2; width: max-content; }
+  .medium-profile-edit-icon { grid-column: 3; grid-row: 1; width: 40px; height: 40px; }
+  .medium-profile-data-list > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .medium-profile-notice-mark { display: none; }
+}
+
 .month-pill-row {
   display: flex;
   align-items: center;

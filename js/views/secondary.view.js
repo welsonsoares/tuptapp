@@ -73,8 +73,106 @@ export function renderComunicadosView() {
   `;
 }
 
+function renderMediumProfileOverview(user, isActive) {
+  const orixas = user?.orixas_guias?.frente || user?.orixas_guias?.guiaChefe;
+
+  return `
+    <div class="medium-profile-overview">
+      <section class="card medium-profile-summary" aria-label="Resumo do perfil">
+        <div class="medium-profile-avatar">
+          <span class="medium-profile-avatar-placeholder" data-profile-photo-placeholder>${icons.user}</span>
+          <img data-profile-photo-image alt="Foto de perfil de ${escapeHtml(user?.nome || 'Médium')}" hidden />
+          ${
+            isActive
+              ? `<button type="button" class="medium-profile-photo-trigger" data-profile-photo-trigger aria-label="Alterar foto de perfil">${icons.camera}</button>
+                 <input class="sr-only" type="file" data-profile-photo-input accept="image/jpeg,image/png,image/webp" aria-label="Selecionar foto de perfil" />`
+              : ''
+          }
+        </div>
+        <div class="medium-profile-summary-copy">
+          <span class="medium-profile-eyebrow">Perfil do médium</span>
+          <h2>${escapeHtml(user?.nome || 'Médium')}</h2>
+          <p>${escapeHtml(user?.funcaoCasa || 'Médium de Corrente')}</p>
+        </div>
+        <span class="badge ${isActive ? 'badge--pago' : 'badge--inativo'}">
+          ${isActive ? 'Cadastro ativo' : 'Inativo'}
+        </span>
+        ${isActive ? `<button type="button" class="medium-profile-edit-icon" data-profile-edit aria-label="Editar meus dados">${icons.pen}</button>` : ''}
+      </section>
+      <p class="medium-profile-photo-status" data-profile-photo-status aria-live="polite" hidden></p>
+
+      <section class="card medium-profile-data">
+        <h2 class="section-title"><span class="section-title-left">${icons.user} Meus dados</span></h2>
+        <dl class="medium-profile-data-list">
+          <div><dt>Nome completo</dt><dd>${escapeHtml(user?.nome || '—')}</dd></div>
+          <div><dt>Data de nascimento</dt><dd>${user?.data_nascimento ? formatDateBR(user.data_nascimento) : 'Não informada'}</dd></div>
+          <div><dt>Endereço</dt><dd>${escapeHtml(user?.endereco || 'Não informado')}</dd></div>
+          <div><dt>CEP</dt><dd>${escapeHtml(user?.cep || 'Não informado')}</dd></div>
+          <div><dt>E-mail</dt><dd>${escapeHtml(user?.email || 'Não informado')}</dd></div>
+          <div><dt>Telefone</dt><dd>${escapeHtml(user?.telefone || 'Não informado')}</dd></div>
+          ${orixas ? `<div><dt>Orixás / Guia</dt><dd>${escapeHtml(user.orixas_guias.frente || '—')}${user.orixas_guias.guiaChefe ? ` · ${escapeHtml(user.orixas_guias.guiaChefe)}` : ''}</dd></div>` : ''}
+        </dl>
+        ${
+          isActive
+            ? `<button type="button" class="btn-primary medium-profile-edit" data-profile-edit><span>${icons.pen}</span><span>Editar meus dados</span><span class="btn-arrow">${icons.arrowRight}</span></button>`
+            : `<p class="medium-profile-help">O cadastro está inativo. Para atualizar seus dados, procure a Direção.</p>`
+        }
+      </section>
+
+      <section class="card medium-profile-actions">
+        <button type="button" class="medium-profile-action" data-profile-password-reset ${user?.email ? '' : 'disabled'}>
+          <span class="medium-profile-action-icon">${icons.lock}</span>
+          <span class="medium-profile-action-label">Alterar senha</span>
+          ${icons.chevronRight}
+        </button>
+        <button type="button" class="medium-profile-action" data-action="logout">
+          <span class="medium-profile-action-icon">${icons.arrowRight}</span>
+          <span class="medium-profile-action-label">Sair da conta</span>
+          ${icons.chevronRight}
+        </button>
+      </section>
+
+      <aside class="card medium-profile-notice">
+        <span class="medium-profile-notice-icon">${icons.info}</span>
+        <div><strong>Importante!</strong><p>Mantenha seus dados sempre atualizados. Em caso de alterações, informe também à Direção.</p></div>
+        <span class="medium-profile-notice-mark" aria-hidden="true">${icons.sparkles}</span>
+      </aside>
+    </div>
+  `;
+}
+
+function renderStandardProfileCard(user, isActive) {
+  return `
+    <div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="avatar-circle" style="width:52px;height:52px;font-size:1.2rem">${escapeHtml((user?.nome || 'M').charAt(0))}</span>
+          <div>
+            <strong style="font-size:1.05rem">${escapeHtml(user?.nome || 'Médium')}</strong>
+            <div style="font-size:0.84rem;color:var(--text-secondary)">${escapeHtml(user?.funcaoCasa || 'Médium de Corrente')}</div>
+          </div>
+        </div>
+        <span class="badge ${isActive ? 'badge--pago' : 'badge--inativo'}">
+          ${isActive ? 'Ativo' : 'Inativo'}
+        </span>
+      </div>
+
+      <div class="card-soft" style="font-size:0.86rem;display:flex;flex-direction:column;gap:4px">
+        <div><strong>E-mail:</strong> ${escapeHtml(user?.email || '—')}</div>
+        <div><strong>Perfil:</strong> ${user?.perfil === 'admin' ? 'Administração / Direção' : escapeHtml(user?.role || 'Médium')}</div>
+        ${
+          user?.orixas_guias?.frente || user?.orixas_guias?.guiaChefe
+            ? `<div><strong>Orixás / Guia:</strong> ${escapeHtml(user.orixas_guias.frente || '—')} ${user.orixas_guias.guiaChefe ? `· ${escapeHtml(user.orixas_guias.guiaChefe)}` : ''}</div>`
+            : ''
+        }
+      </div>
+    </div>
+  `;
+}
+
 export function renderProfileView() {
   const user = store.state.user;
+  const isMedium = user?.perfil === 'medium';
   const isActive = store.isActiveUser();
   const myObrigacoes = isActive
     ? store.state.obrigacoes.filter((o) => o.medium_id === user?.uid)
@@ -84,38 +182,18 @@ export function renderProfileView() {
     : [];
 
   return `
-    <div class="page-pad">
-      <h1 class="screen-heading">
-        <span style="color:var(--brand-brown);display:inline-flex">${icons.user}</span>
-        <span>Meu Perfil</span>
-      </h1>
+    <div class="page-pad ${isMedium ? 'medium-profile-page' : ''}">
+      ${
+        isMedium
+          ? `<header class="medium-profile-heading"><span class="medium-profile-heading-icon">${icons.user}</span><div><h1>Meu Perfil</h1><p>Área do Médium</p></div></header>
+             ${renderMediumProfileOverview(user, isActive)}
+             <h2 class="medium-profile-section-heading">Minha área espiritual</h2>`
+          : `<h1 class="screen-heading"><span style="color:var(--brand-brown);display:inline-flex">${icons.user}</span><span>Meu Perfil</span></h1>`
+      }
 
       <div class="two-col-desktop">
         <div style="display:flex;flex-direction:column;gap:16px">
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-              <div style="display:flex;align-items:center;gap:12px">
-                <span class="avatar-circle" style="width:52px;height:52px;font-size:1.2rem">${escapeHtml((user?.nome || 'M').charAt(0))}</span>
-                <div>
-                  <strong style="font-size:1.05rem">${escapeHtml(user?.nome || 'Médium')}</strong>
-                  <div style="font-size:0.84rem;color:var(--text-secondary)">${escapeHtml(user?.funcaoCasa || 'Médium de Corrente')}</div>
-                </div>
-              </div>
-              <span class="badge ${isActive ? 'badge--pago' : 'badge--inativo'}">
-                ${isActive ? 'Ativo' : 'Inativo'}
-              </span>
-            </div>
-
-            <div class="card-soft" style="font-size:0.86rem;display:flex;flex-direction:column;gap:4px">
-              <div><strong>E-mail:</strong> ${escapeHtml(user?.email || '—')}</div>
-              <div><strong>Perfil:</strong> ${user?.perfil === 'admin' ? 'Administração / Direção' : escapeHtml(user?.role || 'Médium')}</div>
-              ${
-                user?.orixas_guias?.frente || user?.orixas_guias?.guiaChefe
-                  ? `<div><strong>Orixás / Guia:</strong> ${escapeHtml(user.orixas_guias.frente || '—')} ${user.orixas_guias.guiaChefe ? `· ${escapeHtml(user.orixas_guias.guiaChefe)}` : ''}</div>`
-                  : ''
-              }
-            </div>
-          </div>
+          ${isMedium ? '' : renderStandardProfileCard(user, isActive)}
 
           <div class="card" style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -308,7 +386,7 @@ export function renderProfileView() {
         </div>
       </div>
 
-      <button type="button" class="btn-secondary" data-action="logout">Sair da conta</button>
+      ${isMedium ? '' : '<button type="button" class="btn-secondary" data-action="logout">Sair da conta</button>'}
     </div>
   `;
 }
@@ -732,6 +810,165 @@ export function renderMenuView() {
 }
 
 export function bindSecondaryEvents(container) {
+
+  container.querySelectorAll('[data-profile-edit]').forEach((editButton) => {
+    editButton.addEventListener('click', () => {
+      const user = store.state.user;
+      if (!user || user.perfil !== 'medium' || !store.isActiveUser()) return;
+
+      openModal({
+        title: 'Editar meus dados',
+        bodyHtml: `
+          <form id="form-edit-own-profile" class="login-form">
+            <div class="input-group">
+              <label class="input-label" for="profile-edit-name">Nome completo *</label>
+              <div class="input-box"><input id="profile-edit-name" type="text" value="${escapeHtml(user.nome || '')}" required minlength="2" autocomplete="name" /></div>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="profile-edit-birthdate">Data de nascimento</label>
+              <div class="input-box"><input id="profile-edit-birthdate" type="date" value="${escapeHtml(user.data_nascimento || '')}" autocomplete="bday" /></div>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="profile-edit-address">Endereço</label>
+              <div class="input-box"><input id="profile-edit-address" type="text" value="${escapeHtml(user.endereco || '')}" maxlength="250" autocomplete="street-address" placeholder="Rua, número, complemento e bairro" /></div>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="profile-edit-cep">CEP</label>
+              <div class="input-box"><input id="profile-edit-cep" type="text" inputmode="numeric" value="${escapeHtml(user.cep || '')}" maxlength="9" autocomplete="postal-code" placeholder="00000-000" /></div>
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="profile-edit-phone">Telefone</label>
+              <div class="input-box"><input id="profile-edit-phone" type="tel" value="${escapeHtml(user.telefone || '')}" autocomplete="tel" /></div>
+            </div>
+            <p class="medium-profile-help">O e-mail de acesso e os dados de vínculo são mantidos pela Direção.</p>
+            <button type="submit" class="btn-primary btn-primary--centered">Salvar alterações</button>
+          </form>
+        `,
+        onMount: (root, close) => {
+          root.querySelector('#profile-edit-cep')?.addEventListener('input', (event) => {
+            const input = event.currentTarget;
+            const digits = input.value.replace(/\D/g, '').slice(0, 8);
+            input.value = digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits;
+          });
+
+          root.querySelector('#form-edit-own-profile')?.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const submitButton = root.querySelector('button[type="submit"]');
+            const originalLabel = submitButton?.textContent;
+            if (submitButton) {
+              submitButton.disabled = true;
+              submitButton.textContent = 'Salvando...';
+            }
+
+            const result = await supabaseService.updateOwnProfile({
+              nome: root.querySelector('#profile-edit-name')?.value || '',
+              data_nascimento: root.querySelector('#profile-edit-birthdate')?.value || '',
+              telefone: root.querySelector('#profile-edit-phone')?.value || '',
+              endereco: root.querySelector('#profile-edit-address')?.value || '',
+              cep: root.querySelector('#profile-edit-cep')?.value || ''
+            });
+            if (!result.ok) {
+              if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = originalLabel || 'Salvar alterações';
+              }
+              showToast(result.error || 'Não foi possível salvar seus dados.');
+              return;
+            }
+
+            close();
+            router.render();
+            showToast('Seus dados foram atualizados.');
+          });
+        }
+      });
+    });
+  });
+
+  const profilePhotoImage = container.querySelector('[data-profile-photo-image]');
+  const profilePhotoPlaceholder = container.querySelector('[data-profile-photo-placeholder]');
+  const profilePhotoStatus = container.querySelector('[data-profile-photo-status]');
+  const setProfilePhotoStatus = (message) => {
+    if (!profilePhotoStatus) return;
+    profilePhotoStatus.textContent = message;
+    profilePhotoStatus.hidden = !message;
+  };
+  const showProfilePhoto = (url) => {
+    if (!profilePhotoImage || !profilePhotoPlaceholder) return;
+    profilePhotoImage.src = url;
+    profilePhotoImage.hidden = false;
+    profilePhotoPlaceholder.hidden = true;
+    setProfilePhotoStatus('');
+  };
+
+  if (profilePhotoImage) {
+    supabaseService
+      .getOwnProfilePhotoUrl()
+      .then((result) => {
+        if (!result.ok) {
+          setProfilePhotoStatus('Não foi possível carregar sua foto de perfil.');
+          console.error('Falha ao carregar foto do perfil:', result.error);
+          return;
+        }
+        if (result.url) showProfilePhoto(result.url);
+      })
+      .catch((error) => {
+        setProfilePhotoStatus('Não foi possível carregar sua foto de perfil.');
+        console.error('Falha ao carregar foto do perfil:', error);
+      });
+  }
+
+  container.querySelector('[data-profile-photo-trigger]')?.addEventListener('click', () => {
+    container.querySelector('[data-profile-photo-input]')?.click();
+  });
+
+  container.querySelector('[data-profile-photo-input]')?.addEventListener('change', async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    const button = container.querySelector('[data-profile-photo-trigger]');
+    if (button) button.disabled = true;
+    setProfilePhotoStatus('');
+
+    const uploadResult = await supabaseService.uploadOwnProfilePhoto(file);
+    if (button) button.disabled = false;
+    input.value = '';
+    if (!uploadResult.ok) {
+      setProfilePhotoStatus(uploadResult.error || 'Não foi possível enviar sua foto.');
+      showToast(uploadResult.error || 'Não foi possível enviar sua foto.');
+      return;
+    }
+
+    const photoResult = await supabaseService.getOwnProfilePhotoUrl();
+    if (!photoResult.ok || !photoResult.url) {
+      const message = photoResult.error || 'A foto foi enviada, mas não foi possível exibi-la agora.';
+      setProfilePhotoStatus(message);
+      showToast(message);
+      return;
+    }
+
+    showProfilePhoto(photoResult.url);
+    showToast('Foto de perfil atualizada.');
+  });
+
+  container.querySelector('[data-profile-password-reset]')?.addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    const email = store.state.user?.email;
+    if (!email) {
+      showToast('Não há um e-mail de acesso cadastrado.');
+      return;
+    }
+
+    button.disabled = true;
+    const result = await supabaseService.sendPasswordResetForMedium(email);
+    button.disabled = false;
+    if (!result.ok) {
+      showToast(result.error || 'Não foi possível enviar o link de redefinição.');
+      return;
+    }
+    showToast('Enviamos um link seguro para redefinir sua senha.');
+  });
 
   container.querySelectorAll('[data-share-wa]').forEach((btn) => {
     btn.addEventListener('click', () => {
