@@ -85,6 +85,15 @@ export function renderMediumHomeView() {
         </button>
       </div>
 
+      <button type="button" class="medium-band-home-card" data-go="medium-band">
+        <span class="medium-band-home-icon">${icons.sparkles}</span>
+        <span class="medium-band-home-copy">
+          <strong>Ficha da Banda Mediúnica</strong>
+          <span>Registre e consulte suas entidades, qualidades e linhas de trabalho.</span>
+        </span>
+        <span class="medium-band-home-arrow">${icons.chevronRight}</span>
+      </button>
+
       <section class="medium-home-quick-access" aria-labelledby="medium-home-quick-title">
         <h2 id="medium-home-quick-title">Acesso Rápido <span aria-hidden="true"></span></h2>
         <div class="medium-home-shortcuts">
@@ -111,6 +120,9 @@ export function renderMediumHomeView() {
           </button>
           <button type="button" class="medium-home-shortcut" data-go="menu">
             <span>${icons.settings}</span><strong>Configurações</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="medium-band">
+            <span>${icons.sparkles}</span><strong>Ficha da Banda Mediúnica</strong>
           </button>
         </div>
       </section>

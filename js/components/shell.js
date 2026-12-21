@@ -138,6 +138,7 @@ function getSidebarNavItems(perfil) {
   return [
     { id: 'medium-home', label: 'Início', icon: icons.home, group: 'Visão geral' },
     { id: 'fee-details', label: 'Minha Mensalidade', icon: icons.card, group: 'Minha Casa' },
+    { id: 'medium-band', label: 'Ficha da Banda Mediúnica', icon: icons.sparkles, group: 'Minha Casa' },
     { id: 'apostila', label: 'Apostila Digital', icon: icons.book, group: 'Minha Casa' },
     { id: 'calendar', label: 'Calendário da Casa', icon: icons.calendar, group: 'Minha Casa' },
     { id: 'comunicados', label: 'Comunicados', icon: icons.megaphone, group: 'Minha Casa' },
@@ -149,6 +150,7 @@ function getSidebarNavItems(perfil) {
 const ROUTE_TITLES = {
   'admin-dashboard': 'Painel Administrativo',
   'medium-home': 'Início do Médium',
+  'medium-band': 'Ficha da Banda Mediúnica',
   'fee-details': 'Mensalidades',
   'fila-gira': 'Fila de Consulentes & Cambono',
   calendar: 'Calendário da Casa',
@@ -195,6 +197,7 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
   const configured = isSupabaseConfigured();
   const collapsed = readSidebarCollapsed();
   const isHomeRoute = route === 'admin-dashboard' || route === 'medium-home';
+  const mobileNavRoute = route === 'medium-band' ? 'profile' : route;
   let unread = 0;
   try {
     unread = Number(store.getUnreadNotificationsCount?.() || 0);
@@ -202,8 +205,8 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
     unread = 0;
   }
   const isMobileMenuActive =
-    route === 'menu' ||
-    !mobileNavItems.some((item) => item.id !== 'menu' && item.id === route);
+    mobileNavRoute === 'menu' ||
+    !mobileNavItems.some((item) => item.id !== 'menu' && item.id === mobileNavRoute);
 
   return `
     ${
@@ -286,7 +289,7 @@ export function renderAppShell({ route, contentHtml, showBack = false }) {
       ${mobileNavItems
         .map(
           (item) => `
-        <button type="button" class="nav-item ${(item.id === 'menu' ? isMobileMenuActive : route === item.id) ? 'is-active' : ''}" data-nav="${item.id}" ${(item.id === 'menu' ? isMobileMenuActive : route === item.id) ? 'aria-current="page"' : ''}>
+        <button type="button" class="nav-item ${(item.id === 'menu' ? isMobileMenuActive : mobileNavRoute === item.id) ? 'is-active' : ''}" data-nav="${item.id}" ${(item.id === 'menu' ? isMobileMenuActive : mobileNavRoute === item.id) ? 'aria-current="page"' : ''}>
           <span class="nav-icon-wrap">${item.icon}</span>
           <span>${item.label}</span>
         </button>

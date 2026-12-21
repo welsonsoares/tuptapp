@@ -13,6 +13,7 @@ import {
 import { renderPublicView, bindPublicEvents } from './views/public.view.js';
 import { renderAdminDashboardView, bindAdminDashboardEvents } from './views/admin-dashboard.view.js';
 import { renderMediumHomeView, bindMediumHomeEvents } from './views/medium-home.view.js';
+import { renderMediumBandView, bindMediumBandEvents } from './views/medium-band.view.js';
 import { renderFeeDetailsView, bindFeeDetailsEvents } from './views/fee-details.view.js';
 import { renderCalendarView, bindCalendarEvents } from './views/calendar.view.js';
 import { renderMediunsView, bindMediunsEvents } from './views/mediuns.view.js';
@@ -112,6 +113,11 @@ function renderScreen(route) {
     case 'medium-home':
       contentHtml = renderMediumHomeView();
       bindView = bindMediumHomeEvents;
+      break;
+    case 'medium-band':
+      contentHtml = renderMediumBandView();
+      showBack = true;
+      bindView = bindMediumBandEvents;
       break;
     case 'fee-details':
       contentHtml = renderFeeDetailsView();

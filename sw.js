@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tupta-app-shell-v16';
+const CACHE_NAME = 'tupta-app-shell-v18';
 
 const APP_SHELL_ASSETS = [
   './',
@@ -13,6 +13,7 @@ const APP_SHELL_ASSETS = [
   './assets/logo-tupta.png',
   './assets/banner-conga.svg',
   './assets/banner-guias.svg',
+  './assets/fundo-tupta.jpeg',
   './assets/gira-cafe.svg',
   './js/app.js',
   './js/router.js',
@@ -30,6 +31,7 @@ const APP_SHELL_ASSETS = [
   './js/views/fee-details.view.js',
   './js/views/fila-gira.view.js',
   './js/views/medium-home.view.js',
+  './js/views/medium-band.view.js',
   './js/views/mediuns.view.js',
   './js/views/public.view.js',
   './js/views/secondary.view.js',

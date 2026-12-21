@@ -810,6 +810,42 @@ export const supabaseService = {
     };
   },
 
+  async saveMediumBandSheet(sheet) {
+    const user = store.state.user;
+    if (!user || user.perfil !== 'medium') {
+      return { ok: false, error: 'A ficha está disponível apenas para médiuns.' };
+    }
+    if (!sheet || !Array.isArray(sheet.linhas)) {
+      return { ok: false, error: 'Os dados da ficha estão incompletos.' };
+    }
+
+    const currentOrixas =
+      user.orixas_guias && typeof user.orixas_guias === 'object' && !Array.isArray(user.orixas_guias)
+        ? user.orixas_guias
+        : {};
+    const updatedOrixas = { ...currentOrixas, banda_mediunica: sheet };
+    const client = getSupabaseClient();
+
+    if (client) {
+      if (!isValidUuid(user.uid)) {
+        return { ok: false, error: 'Não foi possível identificar seu perfil no Supabase.' };
+      }
+
+      const { data, error } = await client
+        .from('profiles')
+        .update({ orixas_guias: updatedOrixas })
+        .eq('id', user.uid)
+        .select('id')
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!data) return { ok: false, error: 'Seu perfil não foi atualizado. Confirme se seu acesso está ativo.' };
+    }
+
+    user.orixas_guias = updatedOrixas;
+    store.save();
+    return { ok: true, localOnlyWarning: !client };
+  },
+
   async saveMediumDetails(mediumId, updates) {
     const target = store.state.mediums.find((m) => m.id === mediumId);
     if (!target) return { ok: false, error: 'Médium não encontrado.' };

@@ -520,6 +520,147 @@
   font-size: 0.86rem;
 }
 
+.medium-band-home-card {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 18px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 82px;
+  padding: 14px 16px;
+  color: var(--text-primary);
+  text-align: left;
+  background: var(--surface-glass);
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--brand-gold);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-card);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.medium-band-home-card:hover { transform: translateY(-1px); box-shadow: var(--shadow-card-hover); }
+.medium-band-home-icon { display: grid; width: 46px; height: 46px; place-items: center; color: var(--brand-brown); background: var(--brand-gold-soft); border-radius: 50%; }
+.medium-band-home-icon svg { width: 25px; height: 25px; }
+.medium-band-home-copy { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.medium-band-home-copy strong { color: var(--brand-brown-dark); font-family: var(--font-title); font-size: 1.02rem; }
+.medium-band-home-copy > span { color: var(--text-secondary); font-size: 0.82rem; line-height: 1.35; }
+.medium-band-home-arrow { display: inline-flex; color: var(--brand-brown); }
+
+.medium-band-page { display: flex; max-width: 1280px; flex-direction: column; gap: 14px; align-self: center; }
+.band-page-heading {
+  display: flex;
+  min-height: 120px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  background-image: linear-gradient(90deg, rgba(251, 247, 240, 0.98) 0%, rgba(251, 247, 240, 0.9) 54%, rgba(251, 247, 240, 0.14) 100%), url('../assets/fundo-tupta.jpeg');
+  background-position: center, right 17%;
+  background-size: cover, 270px auto;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--card-radius);
+}
+
+.band-heading-icon,
+.band-medium-avatar {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--brand-brown);
+  background: var(--brand-gold-soft);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.band-heading-icon { width: 50px; height: 50px; }
+.band-heading-icon svg { width: 28px; height: 28px; }
+.band-page-heading h1 { margin: 0; color: var(--brand-brown-dark); font-family: var(--font-title); font-size: clamp(1.35rem, 3.5vw, 1.9rem); }
+.band-page-heading p { margin: 4px 0 0; color: var(--text-primary); font-size: 0.9rem; }
+.band-medium-info { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(230px, 0.75fr); align-items: center; gap: 14px; padding: 16px; }
+.band-medium-avatar { width: 56px; height: 56px; background: var(--bg-card-soft); }
+.band-medium-avatar svg { width: 30px; height: 30px; }
+.band-medium-name { min-width: 0; }
+.band-medium-name h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 7px; color: var(--brand-brown-dark); font-family: var(--font-title); font-size: 1.03rem; }
+.band-medium-name h2 svg { width: 23px; height: 23px; }
+.band-medium-name p { margin: 0; overflow-wrap: anywhere; color: var(--text-primary); font-size: 0.9rem; }
+.band-game-date { display: flex; min-width: 0; flex-direction: column; gap: 7px; padding-left: 16px; border-left: 1px solid var(--border-strong); }
+.band-game-date label { display: flex; align-items: center; gap: 7px; color: var(--brand-brown-dark); font-family: var(--font-title); font-size: 0.9rem; font-weight: 700; }
+.band-game-date label svg { width: 21px; height: 21px; }
+.band-game-date input,
+.band-field-cell input,
+.band-observations textarea { width: 100%; min-width: 0; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 11px; }
+.band-game-date input,
+.band-field-cell input { min-height: 42px; padding: 8px 10px; }
+.band-sheet-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.band-sheet-title { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 14px; color: #FFFDF9; background: linear-gradient(100deg, var(--brand-brown-dark), var(--brand-brown)); border-radius: var(--radius-pill); font-family: var(--font-title); font-size: 1.12rem; }
+.band-sheet-title svg { width: 24px; height: 24px; color: var(--brand-gold-bright); }
+.band-table { display: grid; gap: 5px; }
+.band-table-header,
+.band-form-row { display: grid; grid-template-columns: minmax(170px, 0.9fr) minmax(230px, 1.1fr) minmax(230px, 1.1fr); align-items: center; gap: 7px; }
+.band-table-header { min-height: 50px; color: var(--brand-brown-dark); font-family: var(--font-title); font-weight: 800; text-align: center; }
+.band-table-header > span { display: flex; min-height: 44px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 8px; background: var(--bg-card-soft); border-radius: 12px; }
+.band-table-header svg { width: 17px; height: 17px; }
+.band-table-header small { font-family: var(--font-sans); font-size: 0.68rem; font-weight: 500; }
+.band-form-row { min-height: 40px; }
+.band-row-line { display: flex; min-height: 38px; align-items: center; padding: 7px 10px; color: var(--brand-brown-dark); background: var(--bg-card-soft); border-radius: 10px; font-family: var(--font-title); font-size: 0.84rem; }
+.band-field-cell { min-width: 0; }
+.band-field-cell label { display: none; }
+.band-field-cell input { min-height: 38px; padding: 6px 9px; font-size: 0.8rem; }
+.band-observations { display: flex; flex-direction: column; gap: 7px; margin-top: 5px; }
+.band-observations label { display: flex; align-items: center; gap: 8px; color: var(--brand-brown-dark); font-family: var(--font-title); font-size: 1rem; font-weight: 800; }
+.band-observations label svg { width: 22px; height: 22px; }
+.band-observations textarea { min-height: 82px; padding: 10px 12px; resize: vertical; font-size: 0.86rem; line-height: 1.45; }
+.band-actions { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 12px; }
+.band-actions button { display: inline-flex; min-height: 54px; align-items: center; justify-content: center; gap: 9px; font-weight: 800; }
+.band-actions button svg { width: 21px; height: 21px; }
+
+@media (max-width: 760px) {
+  .band-medium-info { grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .band-medium-avatar { width: 46px; height: 46px; }
+  .band-game-date { grid-column: 1 / -1; padding: 10px 0 0; border-top: 1px solid var(--border-soft); border-left: 0; }
+  .band-table-header { display: none; }
+  .band-form-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 9px; background: var(--surface-glass); border: 1px solid var(--border-soft); border-radius: 12px; }
+  .band-row-line { grid-column: 1 / -1; min-height: 34px; }
+  .band-field-cell label { display: block; margin: 0 0 4px; color: var(--text-secondary); font-size: 0.68rem; font-weight: 700; }
+}
+
+@media (max-width: 480px) {
+  .medium-band-home-card { grid-template-columns: 40px minmax(0, 1fr) 16px; gap: 9px; padding: 12px; }
+  .medium-band-home-icon { width: 40px; height: 40px; }
+  .medium-band-home-copy strong { font-size: 0.92rem; }
+  .medium-band-home-copy > span { font-size: 0.74rem; }
+  .medium-band-page { gap: 10px; }
+  .band-page-heading { min-height: 105px; gap: 9px; padding: 12px; background-position: center, right 12%; background-size: cover, 185px auto; }
+  .band-heading-icon { width: 42px; height: 42px; }
+  .band-heading-icon svg { width: 23px; height: 23px; }
+  .band-page-heading h1 { font-size: 1.18rem; }
+  .band-page-heading p { max-width: 220px; font-size: 0.76rem; }
+  .band-sheet-card { gap: 9px; padding: 10px; }
+  .band-sheet-title { padding: 8px 11px; font-size: 0.98rem; }
+  .band-form-row { gap: 6px; padding: 7px; }
+  .band-field-cell input { min-height: 42px; padding: 7px; font-size: 0.76rem; }
+  .band-actions { grid-template-columns: 1fr; gap: 8px; }
+}
+
+@media print {
+  .demo-ribbon,
+  .app-header,
+  .app-sidebar,
+  .bottom-nav,
+  .tupta-wave-footer,
+  .band-actions { display: none !important; }
+  .app-frame,
+  .app-body-layout,
+  .app-content-column,
+  .app-main { display: block !important; min-height: 0 !important; max-width: none !important; padding: 0 !important; overflow: visible !important; }
+  .medium-band-page { max-width: none !important; padding: 0 !important; }
+  .band-page-heading { min-height: 0; background: none; border: 0; }
+  .band-table-header,
+  .band-form-row,
+  .band-medium-info { break-inside: avoid; }
+}
+
 .public-section-title {
   margin-bottom: 10px;
 }
