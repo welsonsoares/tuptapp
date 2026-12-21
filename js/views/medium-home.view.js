@@ -89,7 +89,7 @@ export function renderMediumHomeView() {
         <span class="medium-band-home-icon">${icons.sparkles}</span>
         <span class="medium-band-home-copy">
           <strong>Ficha da Banda Mediúnica</strong>
-          <span>Registre e consulte suas entidades, qualidades e linhas de trabalho.</span>
+          <span>Consulte suas entidades, qualidades e linhas de trabalho preenchidas pela Direção.</span>
         </span>
         <span class="medium-band-home-arrow">${icons.chevronRight}</span>
       </button>

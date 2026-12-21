@@ -290,7 +290,7 @@ CREATE TRIGGER on_auth_user_created
   FOR EACH ROW
   EXECUTE FUNCTION public.handle_new_user();
 
--- Impede que usuários não-admin alterem role, status ou regras financeiras próprias
+-- Impede que usuários não-admin alterem campos protegidos do próprio perfil
 CREATE OR REPLACE FUNCTION public.prevent_profile_privilege_escalation()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -307,8 +307,9 @@ BEGIN
        OR NEW.status IS DISTINCT FROM OLD.status
        OR NEW.valor_mensalidade IS DISTINCT FROM OLD.valor_mensalidade
        OR NEW.vencimento_dia IS DISTINCT FROM OLD.vencimento_dia
-       OR NEW.funcao_casa IS DISTINCT FROM OLD.funcao_casa THEN
-      RAISE EXCEPTION 'Somente a administração pode alterar role, status, função ou parâmetros financeiros.';
+       OR NEW.funcao_casa IS DISTINCT FROM OLD.funcao_casa
+       OR (NEW.orixas_guias -> 'banda_mediunica') IS DISTINCT FROM (OLD.orixas_guias -> 'banda_mediunica') THEN
+      RAISE EXCEPTION 'Somente a administração pode alterar role, status, função, parâmetros financeiros ou a Ficha da Banda Mediúnica.';
     END IF;
   END IF;
   RETURN NEW;

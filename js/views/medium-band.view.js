@@ -31,6 +31,12 @@ const BAND_LINES = [
   'Malandra'
 ];
 
+let selectedBandMediumId = '';
+
+export function setBandMediumTarget(mediumId) {
+  selectedBandMediumId = String(mediumId || '');
+}
+
 function normalizeEntityName(value) {
   return String(value || '')
     .trim()
@@ -64,11 +70,34 @@ function getEntityCatalog(data) {
 
 export function renderMediumBandView() {
   const user = store.state.user;
-  if (user?.perfil !== 'medium') {
-    return '<div class="page-pad"><div class="card-soft">Esta ficha está disponível apenas para médiuns.</div></div>';
+  const canEdit = user?.perfil === 'admin';
+  if (!canEdit && user?.perfil !== 'medium') {
+    return '<div class="page-pad"><div class="card-soft">Esta ficha está disponível para médiuns e administradores.</div></div>';
   }
 
-  const data = getBandData(user);
+  const targetMediums = canEdit
+    ? store.state.mediums.filter((medium) => medium.role === 'medium')
+    : [];
+  const target = canEdit
+    ? targetMediums.find((medium) => medium.id === selectedBandMediumId) || targetMediums[0]
+    : user;
+  if (canEdit && !target) {
+    return `
+      <div class="page-pad medium-band-page">
+        <section class="band-page-heading">
+          <span class="band-heading-icon">${icons.sparkles}</span>
+          <div>
+            <h1>Ficha da Banda Mediúnica</h1>
+            <p>Preenchimento da ficha no dia do Barco de Búzios.</p>
+          </div>
+        </section>
+        <div class="card-soft">Nenhum médium disponível para preencher a ficha.</div>
+      </div>
+    `;
+  }
+  if (canEdit) selectedBandMediumId = target.id;
+
+  const data = getBandData(target);
   const savedLines = Array.isArray(data.linhas) ? data.linhas : [];
   const savedByLine = new Map(savedLines.map((line) => [String(line?.linha || ''), line]));
   const catalog = getEntityCatalog(data);
@@ -76,6 +105,12 @@ export function renderMediumBandView() {
     .map(
       (item) =>
         `<option value="${escapeHtml(item.nome)}"${item.qualidadesLinhas ? ` label="${escapeHtml(item.qualidadesLinhas)}"` : ''}></option>`
+    )
+    .join('');
+  const targetOptions = targetMediums
+    .map(
+      (medium) =>
+        `<option value="${escapeHtml(medium.id)}"${medium.id === target.id ? ' selected' : ''}>${escapeHtml(medium.nome)}</option>`
     )
     .join('');
   const rows = BAND_LINES.map((line, index) => {
@@ -87,13 +122,15 @@ export function renderMediumBandView() {
         <strong class="band-row-line">${escapeHtml(line)}</strong>
         <div class="band-field-cell">
           <label for="${entityId}">Nome da entidade</label>
-          <input id="${entityId}" type="text" list="band-entity-suggestions" data-entity-input
-            value="${escapeHtml(saved.nomeEntidade || '')}" placeholder="Digite o nome da entidade" autocomplete="off" />
+          <input id="${entityId}" type="text" ${canEdit ? 'list="band-entity-suggestions"' : 'readonly'}
+            data-entity-input value="${escapeHtml(saved.nomeEntidade || '')}"
+            placeholder="${canEdit ? 'Digite o nome da entidade' : 'Aguardando preenchimento da Direção'}" autocomplete="off" />
         </div>
         <div class="band-field-cell">
           <label for="${qualitiesId}">Qualidades / Linhas</label>
-          <input id="${qualitiesId}" type="text" data-qualities-input
-            value="${escapeHtml(saved.qualidadesLinhas || '')}" placeholder="Digite as qualidades / falanges" />
+          <input id="${qualitiesId}" type="text" data-qualities-input ${canEdit ? '' : 'readonly'}
+            value="${escapeHtml(saved.qualidadesLinhas || '')}"
+            placeholder="${canEdit ? 'Digite as qualidades / falanges' : 'Aguardando preenchimento da Direção'}" />
         </div>
       </div>
     `;
@@ -105,26 +142,37 @@ export function renderMediumBandView() {
         <span class="band-heading-icon">${icons.sparkles}</span>
         <div>
           <h1>Ficha da Banda Mediúnica</h1>
-          <p>Registro da sua linha de trabalho espiritual.</p>
+          <p>${canEdit
+            ? 'Preencha a ficha do médium selecionado no dia do Barco de Búzios.'
+            : 'A Direção preenche esta ficha no dia do Barco de Búzios. Aqui você pode consultá-la.'}</p>
         </div>
       </section>
 
       <form id="medium-band-form">
+        ${
+          canEdit
+            ? `<section class="card band-target-selector">
+                <label for="band-target-medium">Médium</label>
+                <select id="band-target-medium">${targetOptions}</select>
+              </section>`
+            : `<div class="card-soft band-readonly-note">Ficha somente para consulta. O preenchimento é feito pela Direção.</div>`
+        }
         <section class="card band-medium-info" aria-label="Dados do médium">
           <span class="band-medium-avatar">${icons.user}</span>
           <div class="band-medium-name">
             <h2>${icons.user} Dados do Médium</h2>
-            <p><strong>Nome:</strong> ${escapeHtml(user.nome || 'Médium')}</p>
+            <p><strong>Nome:</strong> ${escapeHtml(target.nome || 'Médium')}</p>
           </div>
           <div class="band-game-date">
             <label for="band-game-date">${icons.calendar} Data do Jogo de Búzios</label>
-            <input id="band-game-date" type="date" value="${escapeHtml(String(data.dataJogoBuzios || '').slice(0, 10))}" />
+            <input id="band-game-date" type="date" ${canEdit ? '' : 'disabled'}
+              value="${escapeHtml(String(data.dataJogoBuzios || '').slice(0, 10))}" />
           </div>
         </section>
 
         <section class="card band-sheet-card" aria-labelledby="band-sheet-title">
-          <h2 class="band-sheet-title" id="band-sheet-title">${icons.sparkles}<span>Minha Banda Mediúnica</span></h2>
-          <datalist id="band-entity-suggestions">${options}</datalist>
+          <h2 class="band-sheet-title" id="band-sheet-title">${icons.sparkles}<span>${canEdit ? `Ficha de ${escapeHtml(target.nome)}` : 'Minha Banda Mediúnica'}</span></h2>
+          ${canEdit ? `<datalist id="band-entity-suggestions">${options}</datalist>` : ''}
           <div class="band-table">
             <div class="band-table-header" aria-hidden="true">
               <span>Linha / Guia</span>
@@ -136,12 +184,13 @@ export function renderMediumBandView() {
 
           <div class="band-observations">
             <label for="band-observations">${icons.note} Observações Gerais</label>
-            <textarea id="band-observations" rows="3" placeholder="Registre orientações, particularidades ou complementos da sua banda mediúnica.">${escapeHtml(data.observacoes || '')}</textarea>
+            <textarea id="band-observations" rows="3" ${canEdit ? '' : 'readonly'}
+              placeholder="${canEdit ? 'Registre orientações, particularidades ou complementos da banda mediúnica.' : ''}">${escapeHtml(data.observacoes || '')}</textarea>
           </div>
         </section>
 
-        <div class="band-actions">
-          <button type="submit" class="btn-primary" id="band-save-button">${icons.save}<span>Salvar Ficha</span></button>
+        <div class="band-actions ${canEdit ? '' : 'band-actions--readonly'}">
+          ${canEdit ? `<button type="submit" class="btn-primary" id="band-save-button">${icons.save}<span>Salvar Ficha</span></button>` : ''}
           <button type="button" class="btn-secondary" id="band-print-button">${icons.printer}<span>Imprimir</span></button>
         </div>
       </form>
@@ -150,9 +199,28 @@ export function renderMediumBandView() {
 }
 
 export function bindMediumBandEvents(container) {
-  if (store.state.user?.perfil !== 'medium') return;
+  const user = store.state.user;
+  const canEdit = user?.perfil === 'admin';
+  if (!canEdit && user?.perfil !== 'medium') return;
 
-  const data = getBandData(store.state.user);
+  const target = canEdit
+    ? store.state.mediums.find((medium) => medium.id === selectedBandMediumId && medium.role === 'medium')
+    : user;
+  if (!target) return;
+
+  container.querySelector('#band-target-medium')?.addEventListener('change', (event) => {
+    setBandMediumTarget(event.target.value);
+    router.render();
+  });
+  container.querySelector('#band-print-button')?.addEventListener('click', () => window.print());
+  if (!canEdit) {
+    container.querySelector('#medium-band-form')?.addEventListener('submit', (event) => {
+      event.preventDefault();
+    });
+    return;
+  }
+
+  const data = getBandData(target);
   const savedCatalog = getEntityCatalog(data);
   const datalist = container.querySelector('#band-entity-suggestions');
   const getCurrentSuggestions = (activeInput) => {
@@ -203,7 +271,6 @@ export function bindMediumBandEvents(container) {
     });
   });
 
-  container.querySelector('#band-print-button')?.addEventListener('click', () => window.print());
   container.querySelector('#medium-band-form')?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const saveButton = container.querySelector('#band-save-button');
@@ -233,7 +300,7 @@ export function bindMediumBandEvents(container) {
 
     saveButton.disabled = true;
     try {
-      const result = await supabaseService.saveMediumBandSheet(ficha);
+      const result = await supabaseService.saveMediumBandSheet(target.id, ficha);
       if (!result.ok) {
         showToast(`Não foi possível salvar a ficha: ${result.error}`);
         return;
@@ -242,7 +309,7 @@ export function bindMediumBandEvents(container) {
       showToast(
         result.localOnlyWarning
           ? 'Ficha salva neste dispositivo; não foi sincronizada com o Supabase.'
-          : 'Ficha da Banda Mediúnica salva no seu perfil.'
+          : 'Ficha da Banda Mediúnica salva no perfil do médium.'
       );
     } catch (error) {
       showToast(`Erro ao salvar a ficha: ${error.message || 'Tente novamente.'}`);

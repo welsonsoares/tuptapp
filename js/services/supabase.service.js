@@ -810,38 +810,45 @@ export const supabaseService = {
     };
   },
 
-  async saveMediumBandSheet(sheet) {
+  async saveMediumBandSheet(mediumId, sheet) {
     const user = store.state.user;
-    if (!user || user.perfil !== 'medium') {
-      return { ok: false, error: 'A ficha está disponível apenas para médiuns.' };
+    if (!user || user.perfil !== 'admin') {
+      return { ok: false, error: 'Somente usuários com perfil Administrador podem preencher esta ficha.' };
     }
     if (!sheet || !Array.isArray(sheet.linhas)) {
       return { ok: false, error: 'Os dados da ficha estão incompletos.' };
     }
 
+    const targetMedium = store.state.mediums.find(
+      (medium) => medium.id === mediumId && medium.role === 'medium'
+    );
+    if (!targetMedium) return { ok: false, error: 'Médium não encontrado.' };
+
     const currentOrixas =
-      user.orixas_guias && typeof user.orixas_guias === 'object' && !Array.isArray(user.orixas_guias)
-        ? user.orixas_guias
+      targetMedium.orixas_guias &&
+      typeof targetMedium.orixas_guias === 'object' &&
+      !Array.isArray(targetMedium.orixas_guias)
+        ? targetMedium.orixas_guias
         : {};
     const updatedOrixas = { ...currentOrixas, banda_mediunica: sheet };
     const client = getSupabaseClient();
 
     if (client) {
-      if (!isValidUuid(user.uid)) {
-        return { ok: false, error: 'Não foi possível identificar seu perfil no Supabase.' };
+      if (!isValidUuid(targetMedium.id)) {
+        return { ok: false, error: 'Não foi possível identificar o perfil do médium no Supabase.' };
       }
 
       const { data, error } = await client
         .from('profiles')
         .update({ orixas_guias: updatedOrixas })
-        .eq('id', user.uid)
+        .eq('id', targetMedium.id)
         .select('id')
         .maybeSingle();
       if (error) return { ok: false, error: error.message };
-      if (!data) return { ok: false, error: 'Seu perfil não foi atualizado. Confirme se seu acesso está ativo.' };
+      if (!data) return { ok: false, error: 'A ficha não foi atualizada. Confirme as permissões e o perfil selecionado.' };
     }
 
-    user.orixas_guias = updatedOrixas;
+    targetMedium.orixas_guias = updatedOrixas;
     store.save();
     return { ok: true, localOnlyWarning: !client };
   },

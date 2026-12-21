@@ -4,6 +4,7 @@ import { store } from '../store.js';
 import { router } from '../router.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
+import { setBandMediumTarget } from './medium-band.view.js';
 
 const viewState = {
   mainTab: 'mediuns', // 'mediuns' | 'barcos' | 'interessados'
@@ -109,6 +110,14 @@ function renderMediunsTab() {
           </div>
 
           <div class="mediuns-person-actions">
+            ${
+              m.role === 'medium'
+                ? `<button type="button" class="btn-chip btn-chip--primary" data-open-band-sheet="${escapeHtml(m.id)}">
+                    ${icons.sparkles}
+                    <span>Ficha da Banda</span>
+                  </button>`
+                : ''
+            }
             <button type="button" class="btn-chip btn-chip--primary" data-open-ficha="${escapeHtml(m.id)}">
               ${icons.note}
               <span>Ficha &amp; Obrigações</span>
@@ -833,6 +842,13 @@ export function bindMediunsEvents(container) {
 
   container.querySelectorAll('[data-open-ficha]').forEach((btn) => {
     btn.addEventListener('click', () => openMediumFichaModal(btn.dataset.openFicha, 'dados'));
+  });
+
+  container.querySelectorAll('[data-open-band-sheet]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setBandMediumTarget(btn.dataset.openBandSheet);
+      router.navigate('medium-band');
+    });
   });
 
   container.querySelectorAll('[data-toggle-status]').forEach((btn) => {

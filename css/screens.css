@@ -577,6 +577,10 @@
 .band-heading-icon svg { width: 28px; height: 28px; }
 .band-page-heading h1 { margin: 0; color: var(--brand-brown-dark); font-family: var(--font-title); font-size: clamp(1.35rem, 3.5vw, 1.9rem); }
 .band-page-heading p { margin: 4px 0 0; color: var(--text-primary); font-size: 0.9rem; }
+.band-target-selector { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px; }
+.band-target-selector label { color: var(--brand-brown-dark); font-family: var(--font-title); font-size: 0.9rem; font-weight: 800; }
+.band-target-selector select { width: 100%; min-height: 44px; padding: 8px 11px; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 11px; }
+.band-readonly-note { border-left: 4px solid var(--brand-gold); font-size: 0.86rem; }
 .band-medium-info { display: grid; grid-template-columns: 58px minmax(0, 1fr) minmax(230px, 0.75fr); align-items: center; gap: 14px; padding: 16px; }
 .band-medium-avatar { width: 56px; height: 56px; background: var(--bg-card-soft); }
 .band-medium-avatar svg { width: 30px; height: 30px; }
@@ -592,6 +596,9 @@
 .band-observations textarea { width: 100%; min-width: 0; color: var(--text-primary); background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 11px; }
 .band-game-date input,
 .band-field-cell input { min-height: 42px; padding: 8px 10px; }
+.band-game-date input:disabled,
+.band-field-cell input[readonly],
+.band-observations textarea[readonly] { opacity: 1; color: var(--text-primary); background: var(--bg-card-soft); cursor: default; }
 .band-sheet-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .band-sheet-title { display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 14px; color: #FFFDF9; background: linear-gradient(100deg, var(--brand-brown-dark), var(--brand-brown)); border-radius: var(--radius-pill); font-family: var(--font-title); font-size: 1.12rem; }
 .band-sheet-title svg { width: 24px; height: 24px; color: var(--brand-gold-bright); }
@@ -612,6 +619,7 @@
 .band-observations label svg { width: 22px; height: 22px; }
 .band-observations textarea { min-height: 82px; padding: 10px 12px; resize: vertical; font-size: 0.86rem; line-height: 1.45; }
 .band-actions { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr); gap: 12px; }
+.band-actions--readonly { grid-template-columns: 1fr; }
 .band-actions button { display: inline-flex; min-height: 54px; align-items: center; justify-content: center; gap: 9px; font-weight: 800; }
 .band-actions button svg { width: 21px; height: 21px; }
 
