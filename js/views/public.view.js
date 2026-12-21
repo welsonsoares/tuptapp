@@ -231,6 +231,11 @@ export function renderPublicView() {
                     <strong>${escapeHtml(nextPill.day)}</strong>
                     <span>${escapeHtml(nextPill.month)}</span>
                   </div>
+                  ${
+                    nextEvent.imagemUrl
+                      ? `<img class="public-next-gira-image" src="${escapeHtml(nextEvent.imagemUrl)}" alt="Imagem de ${escapeHtml(nextEvent.titulo)}" data-ratio="${nextEvent.imagemProporcao === '1:1' ? '1:1' : '16:9'}" loading="lazy" />`
+                      : ''
+                  }
                   <div class="public-next-gira-info">
                     <h3>${escapeHtml(nextEvent.titulo)}</h3>
                     <p class="public-next-gira-time">
@@ -515,6 +520,11 @@ export function bindPublicEvents(container) {
         title: ev.titulo,
         bodyHtml: `
           <div class="list-stack">
+            ${
+              ev.imagemUrl
+                ? `<img class="public-event-detail-image" src="${escapeHtml(ev.imagemUrl)}" alt="Imagem de ${escapeHtml(ev.titulo)}" data-ratio="${ev.imagemProporcao === '1:1' ? '1:1' : '16:9'}" />`
+                : ''
+            }
             <div class="card-soft">
               <strong>Data:</strong> ${formatDateBR(ev.data)}<br />
               <strong>Horário:</strong> ${escapeHtml(formatHorarioEvento(ev.horario))}

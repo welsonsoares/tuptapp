@@ -759,6 +759,17 @@
   white-space: pre-line;
 }
 
+.public-event-detail-image {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+}
+.public-event-detail-image[data-ratio="1:1"] { aspect-ratio: 1 / 1; }
+
 .fila-page {
   display: flex;
   width: 100%;
@@ -1056,6 +1067,52 @@
 .calendar-queue-fields .input-group:last-child { grid-column: 1 / -1; }
 .calendar-queue-warning { padding-left: 29px; }
 .calendar-queue-existing { display: flex; flex-direction: column; gap: 4px; padding: 11px 12px; border-left: 4px solid var(--brand-gold); }
+
+.calendar-event-image-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  background: rgba(212, 163, 56, 0.07);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+}
+.calendar-event-image-field input[type="file"] {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.calendar-event-image-field select {
+  min-height: 42px;
+  padding: 8px 10px;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+}
+.calendar-event-image-field small { color: var(--text-secondary); font-size: 0.76rem; line-height: 1.4; }
+.calendar-event-image-preview {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  overflow: hidden;
+  color: var(--text-secondary);
+  background: var(--bg-card-soft);
+  border: 1px dashed var(--border-strong);
+  border-radius: 11px;
+  font-size: 0.78rem;
+  text-align: center;
+}
+.calendar-event-image-preview[data-ratio="1:1"] { width: min(100%, 300px); aspect-ratio: 1 / 1; align-self: center; }
+.calendar-event-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.calendar-event-image-preview img[hidden] { display: none; }
+.calendar-event-image-preview span { padding: 12px; }
+.calendar-event-image-preview span[hidden] { display: none; }
 
 @media (max-width: 560px) {
   .calendar-queue-fields { grid-template-columns: 1fr; }

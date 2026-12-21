@@ -10,6 +10,8 @@ function renderCalendarEventForm(event = null) {
   const isEditing = Boolean(event);
   const tipo = event?.tipo || 'gira';
   const visibilidade = event?.visibilidade || 'publico';
+  const imageRatio = event?.imagemProporcao === '1:1' ? '1:1' : '16:9';
+  const imageUrl = event?.imagemUrl || '';
   const queueSession = event
     ? store.getFilaGiraSessoes().find((session) => session.eventoId === event.id)
     : null;
@@ -70,6 +72,20 @@ function renderCalendarEventForm(event = null) {
         <label class="input-label" for="ev-data">Data *</label>
         <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(event?.data || `${store.state.selectedCalendarMonth}-15`)}" required /></div>
       </div>
+      <section class="calendar-event-image-field">
+        <label class="input-label" for="ev-image">Imagem do Evento (opcional)</label>
+        <input id="ev-image" type="file" accept="image/jpeg,image/png,image/webp" />
+        <small>JPG, PNG ou WEBP, até 5 MB. Imagens são exibidas somente em eventos públicos.</small>
+        <label class="input-label" for="ev-image-ratio">Formato de exibição</label>
+        <select id="ev-image-ratio">
+          <option value="16:9" ${imageRatio === '16:9' ? 'selected' : ''}>Horizontal — 16:9</option>
+          <option value="1:1" ${imageRatio === '1:1' ? 'selected' : ''}>Quadrado — 1:1</option>
+        </select>
+        <div class="calendar-event-image-preview" data-ratio="${imageRatio}">
+          <img id="ev-image-preview" src="${escapeHtml(imageUrl)}" alt="Prévia da imagem do evento" ${imageUrl ? '' : 'hidden'} />
+          <span id="ev-image-placeholder" ${imageUrl ? 'hidden' : ''}>A prévia da imagem aparecerá aqui</span>
+        </div>
+      </section>
       ${queueOption}
       ${
         isEditing
@@ -119,6 +135,35 @@ function renderCalendarEventForm(event = null) {
 }
 
 function bindCalendarEventForm(root, close, event = null) {
+  const imageInput = root.querySelector('#ev-image');
+  const imageRatio = root.querySelector('#ev-image-ratio');
+  const imagePreview = root.querySelector('.calendar-event-image-preview');
+  const imagePreviewElement = root.querySelector('#ev-image-preview');
+  const imagePlaceholder = root.querySelector('#ev-image-placeholder');
+  let previewObjectUrl = '';
+  imageRatio?.addEventListener('change', () => {
+    if (imagePreview) imagePreview.dataset.ratio = imageRatio.value;
+  });
+  imageInput?.addEventListener('change', () => {
+    const file = imageInput.files?.[0];
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showToast('Selecione uma imagem JPG, PNG ou WEBP.');
+      imageInput.value = '';
+      return;
+    }
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      showToast('A imagem do evento deve ter até 5 MB.');
+      imageInput.value = '';
+      return;
+    }
+    if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+    previewObjectUrl = URL.createObjectURL(file);
+    imagePreviewElement.src = previewObjectUrl;
+    imagePreviewElement.hidden = false;
+    imagePlaceholder.hidden = true;
+  });
+
   const queueToggle = root.querySelector('#ev-create-queue');
   const queueFields = root.querySelector('#ev-queue-fields');
   const queueInputs = [
@@ -148,7 +193,9 @@ function bindCalendarEventForm(root, close, event = null) {
       horario: event ? inicio : inicio && portoes ? `${inicio} · Portões às ${portoes}` : inicio,
       tipo: form.querySelector('#ev-tipo').value,
       visibilidade: form.querySelector('#ev-visibilidade').value,
-      descricao: form.querySelector('#ev-descricao').value
+      descricao: form.querySelector('#ev-descricao').value,
+      imagemFile: imageInput?.files?.[0] || null,
+      imagemProporcao: imageRatio?.value || '16:9'
     };
 
     let queueConfig = null;
@@ -234,7 +281,7 @@ function openCalendarEventDeleteConfirmation(event) {
 
         close();
         router.render();
-        showToast('Evento excluído do calendário.');
+        showToast(result.warning || 'Evento excluído do calendário.');
       });
     }
   });

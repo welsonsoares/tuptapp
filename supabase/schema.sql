@@ -148,10 +148,17 @@ CREATE TABLE IF NOT EXISTS public.eventos_calendario (
   tipo text NOT NULL DEFAULT 'gira'
     CHECK (tipo IN ('gira', 'reuniao', 'evento')),
   descricao text DEFAULT '',
+  imagem_path text,
+  imagem_proporcao text NOT NULL DEFAULT '16:9'
+    CHECK (imagem_proporcao IN ('16:9', '1:1')),
   visibilidade text NOT NULL DEFAULT 'publico'
     CHECK (visibilidade IN ('publico', 'mediuns')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.eventos_calendario
+  ADD COLUMN IF NOT EXISTS imagem_path text,
+  ADD COLUMN IF NOT EXISTS imagem_proporcao text NOT NULL DEFAULT '16:9';
 
 -- 1.11 Comunicados da Casa
 CREATE TABLE IF NOT EXISTS public.comunicados (

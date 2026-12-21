@@ -218,6 +218,36 @@ const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 const PROFILE_PHOTO_PATH = (userId) => `${userId}/profile-picture`;
 const PROFILE_PHOTO_MAX_SIZE = 5 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const EVENT_IMAGES_BUCKET = 'public-assets';
+const EVENT_IMAGE_MAX_SIZE = 5 * 1024 * 1024;
+const EVENT_IMAGE_EXTENSIONS = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp'
+};
+
+function mapCalendarEvent(row, client) {
+  const imagePath = row.imagem_path || '';
+  const imageUrl = imagePath
+    ? client.storage.from(EVENT_IMAGES_BUCKET).getPublicUrl(imagePath).data?.publicUrl || ''
+    : '';
+  return {
+    id: row.id,
+    data: row.data,
+    titulo: row.titulo,
+    horario: row.horario || '',
+    tipo: row.tipo || 'gira',
+    visibilidade: row.visibilidade || 'publico',
+    descricao: row.descricao || '',
+    imagemPath: imagePath,
+    imagemUrl: imageUrl,
+    imagemProporcao: row.imagem_proporcao === '1:1' ? '1:1' : '16:9'
+  };
+}
+
+function normalizeEventImageRatio(value) {
+  return value === '1:1' ? '1:1' : '16:9';
+}
 
 function mapProfileToMedium(p) {
   return {
@@ -474,15 +504,7 @@ export const supabaseService = {
     ]);
 
     if (Array.isArray(eventos) && eventos.length > 0) {
-      store.state.eventos = eventos.map((e) => ({
-        id: e.id,
-        data: e.data,
-        titulo: e.titulo,
-        horario: e.horario || '',
-        tipo: e.tipo || 'gira',
-        visibilidade: e.visibilidade || 'publico',
-        descricao: e.descricao || ''
-      }));
+      store.state.eventos = eventos.map((event) => mapCalendarEvent(event, client));
     }
 
     if (Array.isArray(comunicados) && comunicados.length > 0) {
@@ -541,15 +563,7 @@ export const supabaseService = {
     const [evRes, comRes, obrRes, termRes, apRes, msgRes, mensRes, apPdfRes, apLibRes, profRes, preRes, barcRes] = results;
 
     if (Array.isArray(evRes?.data)) {
-      store.state.eventos = evRes.data.map((e) => ({
-        id: e.id,
-        data: e.data,
-        titulo: e.titulo,
-        horario: e.horario || '',
-        tipo: e.tipo || 'gira',
-        visibilidade: e.visibilidade || 'publico',
-        descricao: e.descricao || ''
-      }));
+      store.state.eventos = evRes.data.map((event) => mapCalendarEvent(event, client));
     }
 
     if (Array.isArray(comRes?.data)) {
@@ -1602,7 +1616,98 @@ export const supabaseService = {
   },
 
 
-  async createCalendarEvent({ data, titulo, horario, tipo, descricao, visibilidade }) {
+  async uploadCalendarEventImage(file) {
+    if (!file || !Object.prototype.hasOwnProperty.call(EVENT_IMAGE_EXTENSIONS, file.type)) {
+      return { ok: false, error: 'Selecione uma imagem JPG, PNG ou WEBP.' };
+    }
+    if (file.size <= 0 || file.size > EVENT_IMAGE_MAX_SIZE) {
+      return { ok: false, error: 'A imagem do evento deve ter até 5 MB.' };
+    }
+
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase não configurado. A imagem não foi enviada.' };
+
+    const suffix =
+      globalThis.crypto?.randomUUID?.() ||
+      `${Date.now()}-${Math.floor(Math.random() * 1_000_000)}`;
+    const path = `eventos/${suffix}.${EVENT_IMAGE_EXTENSIONS[file.type]}`;
+    let uploadResult;
+    try {
+      uploadResult = await client.storage.from(EVENT_IMAGES_BUCKET).upload(path, file, {
+        cacheControl: '3600',
+        contentType: file.type,
+        upsert: false
+      });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Não foi possível enviar a imagem do evento.' };
+    }
+    if (uploadResult.error) {
+      return { ok: false, error: uploadResult.error.message || 'Não foi possível enviar a imagem do evento.' };
+    }
+
+    let imageUrl = '';
+    try {
+      imageUrl = client.storage.from(EVENT_IMAGES_BUCKET).getPublicUrl(path).data?.publicUrl || '';
+    } catch (error) {
+      const cleanup = await this.removeCalendarEventImage(path);
+      const message =
+        error instanceof Error ? error.message : 'Não foi possível obter o endereço da imagem.';
+      return {
+        ok: false,
+        error: cleanup.ok
+          ? message
+          : `${message} O arquivo enviado também não pôde ser removido: ${cleanup.error}`
+      };
+    }
+    if (!imageUrl) {
+      const cleanup = await this.removeCalendarEventImage(path);
+      return {
+        ok: false,
+        error: cleanup.ok
+          ? 'O Supabase não retornou o endereço público da imagem.'
+          : `O Supabase não retornou o endereço público da imagem; também não foi possível remover o arquivo enviado: ${cleanup.error}`
+      };
+    }
+    return { ok: true, path, url: imageUrl };
+  },
+
+  async removeCalendarEventImage(path) {
+    if (!path) return { ok: true };
+    const client = getSupabaseClient();
+    if (!client) return { ok: false, error: 'Supabase não configurado; o arquivo não foi removido.' };
+    try {
+      const { error } = await client.storage.from(EVENT_IMAGES_BUCKET).remove([path]);
+      return error
+        ? { ok: false, error: error.message || 'Não foi possível remover a imagem antiga.' }
+        : { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : 'Não foi possível remover a imagem antiga.' };
+    }
+  },
+
+  async createCalendarEvent({
+    data,
+    titulo,
+    horario,
+    tipo,
+    descricao,
+    visibilidade,
+    imagemFile = null,
+    imagemProporcao = '16:9'
+  }) {
+    const eventVisibility = visibilidade || 'publico';
+    if (imagemFile && eventVisibility !== 'publico') {
+      return { ok: false, error: 'A imagem pública só pode ser adicionada a eventos com visibilidade pública.' };
+    }
+
+    const client = getSupabaseClient();
+    let uploadedImage = null;
+    if (imagemFile) {
+      const upload = await this.uploadCalendarEventImage(imagemFile);
+      if (!upload.ok) return upload;
+      uploadedImage = upload;
+    }
+
     const record = {
       id: `ev-${Date.now()}`,
       data,
@@ -1610,10 +1715,12 @@ export const supabaseService = {
       horario: (horario || '').trim(),
       tipo: tipo || 'gira',
       descricao: (descricao || '').trim(),
-      visibilidade: visibilidade || 'publico'
+      visibilidade: eventVisibility,
+      imagemPath: uploadedImage?.path || '',
+      imagemUrl: uploadedImage?.url || '',
+      imagemProporcao: normalizeEventImageRatio(imagemProporcao)
     };
 
-    const client = getSupabaseClient();
     if (client) {
       const { data: inserted, error } = await client
         .from('eventos_calendario')
@@ -1623,12 +1730,24 @@ export const supabaseService = {
           horario: record.horario,
           tipo: record.tipo,
           descricao: record.descricao,
-          visibilidade: record.visibilidade
+          visibilidade: record.visibilidade,
+          imagem_path: record.imagemPath || null,
+          imagem_proporcao: record.imagemProporcao
         })
-        .select()
+        .select('*')
         .single();
-      if (error) return { ok: false, error: error.message };
-      if (inserted) record.id = inserted.id;
+      if (error) {
+        const cleanup = uploadedImage
+          ? await this.removeCalendarEventImage(uploadedImage.path)
+          : { ok: true };
+        return {
+          ok: false,
+          error: cleanup.ok
+            ? error.message
+            : `${error.message} A imagem enviada também não pôde ser removida: ${cleanup.error}`
+        };
+      }
+      Object.assign(record, mapCalendarEvent(inserted, client));
     }
 
     store.state.eventos.push(record);
@@ -1637,20 +1756,40 @@ export const supabaseService = {
     return { ok: true, record };
   },
 
-  async updateCalendarEvent(id, { data, titulo, horario, tipo, descricao, visibilidade }) {
+  async updateCalendarEvent(
+    id,
+    { data, titulo, horario, tipo, descricao, visibilidade, imagemFile = null, imagemProporcao = '16:9' }
+  ) {
     const record = store.state.eventos.find((event) => event.id === id);
     if (!record) return { ok: false, error: 'Evento não encontrado.' };
 
+    const eventVisibility = visibilidade || 'publico';
+    if (imagemFile && eventVisibility !== 'publico') {
+      return { ok: false, error: 'A imagem pública só pode ser adicionada a eventos com visibilidade pública.' };
+    }
+
+    const client = getSupabaseClient();
+    let uploadedImage = null;
+    if (imagemFile) {
+      const upload = await this.uploadCalendarEventImage(imagemFile);
+      if (!upload.ok) return upload;
+      uploadedImage = upload;
+    }
+    const oldImagePath = record.imagemPath || '';
+    const removeOldImage = eventVisibility !== 'publico' && Boolean(oldImagePath);
+    const imagePath = uploadedImage?.path || (removeOldImage ? '' : oldImagePath);
+    const imageRatio = normalizeEventImageRatio(imagemProporcao);
     const updates = {
       data,
       titulo: titulo.trim(),
       horario: (horario || '').trim(),
       tipo: tipo || 'gira',
       descricao: (descricao || '').trim(),
-      visibilidade: visibilidade || 'publico'
+      visibilidade: eventVisibility,
+      imagem_path: imagePath || null,
+      imagem_proporcao: imageRatio
     };
 
-    const client = getSupabaseClient();
     if (client) {
       const { data: updated, error } = await client
         .from('eventos_calendario')
@@ -1658,12 +1797,36 @@ export const supabaseService = {
         .eq('id', id)
         .select('id')
         .maybeSingle();
-      if (error) return { ok: false, error: error.message };
-      if (!updated) return { ok: false, error: 'Evento não encontrado ou sem permissão para editá-lo.' };
+      if (error || !updated) {
+        const cleanup = uploadedImage
+          ? await this.removeCalendarEventImage(uploadedImage.path)
+          : { ok: true };
+        const message = error?.message || 'Evento não encontrado ou sem permissão para editá-lo.';
+        return {
+          ok: false,
+          error: cleanup.ok
+            ? message
+            : `${message} A nova imagem enviada também não pôde ser removida: ${cleanup.error}`
+        };
+      }
     }
 
-    Object.assign(record, updates);
-    let warning = '';
+    Object.assign(record, {
+      data: updates.data,
+      titulo: updates.titulo,
+      horario: updates.horario,
+      tipo: updates.tipo,
+      descricao: updates.descricao,
+      visibilidade: updates.visibilidade,
+      imagemPath: imagePath,
+      imagemUrl: uploadedImage?.url || (imagePath ? record.imagemUrl || '' : ''),
+      imagemProporcao: imageRatio
+    });
+    const warnings = [];
+    if (oldImagePath && (uploadedImage || removeOldImage)) {
+      const cleanup = await this.removeCalendarEventImage(oldImagePath);
+      if (!cleanup.ok) warnings.push(`A imagem do evento foi atualizada, mas o arquivo antigo não pôde ser removido: ${cleanup.error}`);
+    }
     const queueSession = store.getFilaGiraSessoes().find((session) => session.eventoId === id);
     if (queueSession) {
       queueSession.titulo = updates.titulo;
@@ -1676,18 +1839,18 @@ export const supabaseService = {
           .select('id')
           .maybeSingle();
         if (queueError || !queueUpdated) {
-          warning = `Evento atualizado, mas a data/título da fila não foi sincronizada: ${queueError?.message || 'fila vinculada não encontrada.'}`;
+          warnings.push(`Evento atualizado, mas a data/título da fila não foi sincronizada: ${queueError?.message || 'fila vinculada não encontrada.'}`);
         }
       }
     }
     store.state.eventos.sort((a, b) => a.data.localeCompare(b.data));
     store.save();
-    return { ok: true, record, warning };
+    return { ok: true, record, warning: warnings.join(' ') };
   },
 
   async deleteCalendarEvent(id) {
-    const exists = store.state.eventos.some((event) => event.id === id);
-    if (!exists) return { ok: false, error: 'Evento não encontrado.' };
+    const event = store.state.eventos.find((item) => item.id === id);
+    if (!event) return { ok: false, error: 'Evento não encontrado.' };
 
     const client = getSupabaseClient();
     if (client) {
@@ -1700,6 +1863,12 @@ export const supabaseService = {
       if (!deleted?.length) return { ok: false, error: 'Evento não encontrado ou sem permissão para excluí-lo.' };
     }
 
+    let warning = '';
+    if (event.imagemPath) {
+      const cleanup = await this.removeCalendarEventImage(event.imagemPath);
+      if (!cleanup.ok) warning = `Evento excluído, mas a imagem não pôde ser removida: ${cleanup.error}`;
+    }
+
     store.state.eventos = store.state.eventos.filter((event) => event.id !== id);
     store.getFilaGiraSessoes()
       .filter((session) => session.eventoId === id)
@@ -1707,7 +1876,7 @@ export const supabaseService = {
         session.eventoId = '';
       });
     store.save();
-    return { ok: true };
+    return { ok: true, warning };
   },
 
   async createComunicado({ titulo, resumo, imagem, visibilidade }) {
