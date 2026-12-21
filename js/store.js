@@ -611,16 +611,22 @@ const initialSeed = {
       titulo: 'Gira de Caboclos e Pretos Velhos',
       data: new Date().toISOString().slice(0, 10),
       status: 'aberta',
+      eventoId: '',
+      horaAbertura: '',
+      horaFechamento: '',
+      cambonoId: 'med-1',
       limiteOnline: '19:30',
       limitePresencial: '20:00'
     },
+    sessoes: [],
     entidades: [
-      { id: 'ent-1', nome: 'Caboclo Sete Flechas', linha: 'Jurema', mediumResponsavel: 'Pai Felipe', ativa: true },
-      { id: 'ent-2', nome: 'Vovó Catarina das Almas', linha: 'Almas', mediumResponsavel: 'Júlia', ativa: true }
+      { id: 'ent-1', sessaoId: 'sess-gira-atual', nome: 'Caboclo Sete Flechas', linha: 'Jurema', mediumResponsavel: 'Pai Felipe', ativa: true },
+      { id: 'ent-2', sessaoId: 'sess-gira-atual', nome: 'Vovó Catarina das Almas', linha: 'Almas', mediumResponsavel: 'Júlia', ativa: true }
     ],
     atendimentos: [
       {
         id: 'at-101',
+        sessaoId: 'sess-gira-atual',
         consulenteNome: 'Mariana Souza',
         canal: 'online',
         entidadeId: 'ent-1',
@@ -631,6 +637,7 @@ const initialSeed = {
       },
       {
         id: 'at-102',
+        sessaoId: 'sess-gira-atual',
         consulenteNome: 'Roberto Alves',
         canal: 'presencial',
         entidadeId: 'ent-2',
@@ -641,6 +648,7 @@ const initialSeed = {
       },
       {
         id: 'at-103',
+        sessaoId: 'sess-gira-atual',
         consulenteNome: 'Carla Mendes',
         canal: 'online',
         entidadeId: null,
@@ -680,6 +688,17 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return cloneData(initialSeed);
     const parsed = JSON.parse(raw);
+    const parsedQueue = parsed.filaGira || {};
+    const activeQueue = parsedQueue.sessaoAtiva || cloneData(initialSeed.filaGira.sessaoAtiva);
+    const queueSessions = Array.isArray(parsedQueue.sessoes)
+      ? parsedQueue.sessoes
+      : activeQueue
+        ? [activeQueue]
+        : [];
+    if (activeQueue && !queueSessions.some((session) => session.id === activeQueue.id)) {
+      queueSessions.push(activeQueue);
+    }
+    const defaultQueueSessionId = activeQueue?.id || queueSessions[0]?.id || '';
     return {
       ...cloneData(initialSeed),
       ...parsed,
@@ -692,9 +711,15 @@ function loadState() {
       conciliacaoHashes: Array.isArray(parsed.conciliacaoHashes) ? parsed.conciliacaoHashes : [],
       filaGira: {
         ...cloneData(initialSeed.filaGira),
-        ...(parsed.filaGira || {}),
-        entidades: Array.isArray(parsed.filaGira?.entidades) ? parsed.filaGira.entidades : cloneData(initialSeed.filaGira.entidades),
-        atendimentos: Array.isArray(parsed.filaGira?.atendimentos) ? parsed.filaGira.atendimentos : cloneData(initialSeed.filaGira.atendimentos)
+        ...parsedQueue,
+        sessaoAtiva: activeQueue,
+        sessoes: queueSessions,
+        entidades: Array.isArray(parsedQueue.entidades)
+          ? parsedQueue.entidades.map((entity) => ({ ...entity, sessaoId: entity.sessaoId || defaultQueueSessionId }))
+          : cloneData(initialSeed.filaGira.entidades),
+        atendimentos: Array.isArray(parsedQueue.atendimentos)
+          ? parsedQueue.atendimentos.map((entry) => ({ ...entry, sessaoId: entry.sessaoId || defaultQueueSessionId }))
+          : cloneData(initialSeed.filaGira.atendimentos)
       }
     };
   } catch {
@@ -873,30 +898,81 @@ export const store = {
     this.save();
   },
 
-  abrirSessaoFilaGira({ titulo, data, limiteOnline = '19:30', limitePresencial = '20:00' }) {
-    this.state.filaGira.sessaoAtiva = {
-      id: `sess-${Date.now()}`,
+  getFilaGiraSessoes() {
+    const sessions = this.state.filaGira?.sessoes || [];
+    const active = this.state.filaGira?.sessaoAtiva;
+    return active && !sessions.some((session) => session.id === active.id)
+      ? [...sessions, active]
+      : sessions;
+  },
+
+  isFilaGiraSessionOpen(session, now = new Date()) {
+    if (!session || session.status !== 'aberta' || !session.data) return false;
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    if (session.data !== today) return false;
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    const opening = String(session.horaAbertura || '').slice(0, 5);
+    const closing = String(session.horaFechamento || '').slice(0, 5);
+    if (opening) {
+      const [hours, minutes] = opening.split(':').map(Number);
+      if (currentMinutes < hours * 60 + minutes) return false;
+    }
+    if (closing) {
+      const [hours, minutes] = closing.split(':').map(Number);
+      if (currentMinutes >= hours * 60 + minutes) return false;
+    }
+    return true;
+  },
+
+  abrirSessaoFilaGira({
+    id,
+    eventoId = '',
+    titulo,
+    data,
+    horaAbertura = '',
+    horaFechamento = '',
+    cambonoId = '',
+    limiteOnline = '19:30',
+    limitePresencial = '20:00'
+  }) {
+    const session = {
+      id: id || `sess-${Date.now()}`,
+      eventoId,
       titulo: (titulo || 'Gira da Casa').trim(),
       data: data || new Date().toISOString().slice(0, 10),
       status: 'aberta',
+      horaAbertura,
+      horaFechamento,
+      cambonoId,
       limiteOnline,
       limitePresencial
     };
+    if (!Array.isArray(this.state.filaGira.sessoes)) this.state.filaGira.sessoes = [];
+    const existingIndex = this.state.filaGira.sessoes.findIndex((item) => item.id === session.id);
+    if (existingIndex >= 0) this.state.filaGira.sessoes[existingIndex] = session;
+    else this.state.filaGira.sessoes.push(session);
+    this.state.filaGira.sessaoAtiva = session;
     this.save();
+    return session;
   },
 
-  encerrarSessaoFilaGira() {
-    if (this.state.filaGira?.sessaoAtiva) {
-      this.state.filaGira.sessaoAtiva.status = 'encerrada';
+  encerrarSessaoFilaGira(sessionId = this.state.filaGira?.sessaoAtiva?.id) {
+    const session = this.getFilaGiraSessoes().find((item) => item.id === sessionId);
+    if (session) {
+      session.status = 'encerrada';
+      if (this.state.filaGira.sessaoAtiva?.id === sessionId) {
+        this.state.filaGira.sessaoAtiva.status = 'encerrada';
+      }
       this.save();
     }
   },
 
-  adicionarEntidadeFilaGira({ nome, linha = '', mediumResponsavel = '' }) {
+  adicionarEntidadeFilaGira({ sessaoId = this.state.filaGira?.sessaoAtiva?.id, nome, linha = '', mediumResponsavel = '' }) {
     const clean = (nome || '').trim();
-    if (!clean) return null;
+    if (!clean || !sessaoId) return null;
     const ent = {
       id: `ent-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+      sessaoId,
       nome: clean,
       linha: (linha || '').trim(),
       mediumResponsavel: (mediumResponsavel || '').trim(),
@@ -907,19 +983,20 @@ export const store = {
     return ent;
   },
 
-  entrarNaFilaGira({ consulenteNome, canal = 'online', observacao = '', entidadeId = null }) {
+  entrarNaFilaGira({ sessaoId = this.state.filaGira?.sessaoAtiva?.id, consulenteNome, canal = 'online', observacao = '', entidadeId = null }) {
     const clean = (consulenteNome || '').trim();
-    if (!clean) return null;
-    const sessao = this.state.filaGira?.sessaoAtiva;
-    if (!sessao || sessao.status !== 'aberta') return null;
+    if (!clean || !sessaoId) return null;
+    const sessao = this.getFilaGiraSessoes().find((item) => item.id === sessaoId);
+    if (!this.isFilaGiraSessionOpen(sessao)) return null;
 
-    const list = this.state.filaGira.atendimentos;
+    const list = this.state.filaGira.atendimentos.filter((entry) => entry.sessaoId === sessaoId);
     const nextOrder = list.length > 0 ? Math.max(...list.map((a) => Number(a.ordem || 0))) + 1 : 1;
     const now = new Date();
     const hora = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
     const item = {
       id: `at-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      sessaoId,
       consulenteNome: clean,
       canal,
       entidadeId: entidadeId || null,

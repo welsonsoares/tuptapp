@@ -1063,14 +1063,28 @@ CREATE POLICY "conciliacao_extrato_admin_all"
 -- 7.7 Fila de Atendimento de Consulentes e Quadro em Tempo Real (TUPTA-26)
 CREATE TABLE IF NOT EXISTS public.fila_gira_sessoes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  evento_id uuid REFERENCES public.eventos_calendario(id) ON DELETE SET NULL,
   titulo_gira text NOT NULL,
   data_gira date NOT NULL DEFAULT CURRENT_DATE,
   status text NOT NULL DEFAULT 'aberta' CHECK (status IN ('aberta', 'encerrada')),
+  hora_abertura time,
+  hora_fechamento time,
+  cambono_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   limite_online_hora text NOT NULL DEFAULT '19:30',
   limite_presencial_hora text NOT NULL DEFAULT '20:00',
   aberta_por uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.fila_gira_sessoes
+  ADD COLUMN IF NOT EXISTS evento_id uuid REFERENCES public.eventos_calendario(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS hora_abertura time,
+  ADD COLUMN IF NOT EXISTS hora_fechamento time,
+  ADD COLUMN IF NOT EXISTS cambono_id uuid REFERENCES public.profiles(id) ON DELETE SET NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_fila_gira_sessoes_evento
+  ON public.fila_gira_sessoes(evento_id)
+  WHERE evento_id IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.fila_gira_entidades (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1096,6 +1110,18 @@ CREATE TABLE IF NOT EXISTS public.fila_gira_atendimentos (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE SEQUENCE IF NOT EXISTS public.fila_gira_atendimentos_ordem_seq;
+ALTER SEQUENCE public.fila_gira_atendimentos_ordem_seq
+  OWNED BY public.fila_gira_atendimentos.ordem;
+ALTER TABLE public.fila_gira_atendimentos
+  ALTER COLUMN ordem SET DEFAULT nextval('public.fila_gira_atendimentos_ordem_seq');
+GRANT USAGE ON SEQUENCE public.fila_gira_atendimentos_ordem_seq TO anon, authenticated;
+SELECT setval(
+  'public.fila_gira_atendimentos_ordem_seq',
+  COALESCE((SELECT MAX(ordem) FROM public.fila_gira_atendimentos), 0) + 1,
+  false
+);
+
 ALTER TABLE public.fila_gira_sessoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fila_gira_entidades ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fila_gira_atendimentos ENABLE ROW LEVEL SECURITY;
@@ -1116,8 +1142,8 @@ CREATE POLICY "fila_sessoes_admin_write"
 DROP POLICY IF EXISTS "fila_entidades_select" ON public.fila_gira_entidades;
 CREATE POLICY "fila_entidades_select"
   ON public.fila_gira_entidades FOR SELECT
-  TO authenticated
-  USING (public.is_active_member());
+  TO anon, authenticated
+  USING (true);
 
 DROP POLICY IF EXISTS "fila_entidades_admin_write" ON public.fila_gira_entidades;
 CREATE POLICY "fila_entidades_admin_write"
@@ -1126,17 +1152,81 @@ CREATE POLICY "fila_entidades_admin_write"
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
 
+DROP POLICY IF EXISTS "fila_entidades_cambono_manage" ON public.fila_gira_entidades;
+CREATE POLICY "fila_entidades_cambono_manage"
+  ON public.fila_gira_entidades FOR ALL
+  TO authenticated
+  USING (
+    public.is_active_medium_or_admin()
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.cambono_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    public.is_active_medium_or_admin()
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.cambono_id = auth.uid()
+    )
+  );
+
 DROP POLICY IF EXISTS "fila_atend_public_select" ON public.fila_gira_atendimentos;
-CREATE POLICY "fila_atend_public_select"
+DROP POLICY IF EXISTS "fila_atend_manager_select" ON public.fila_gira_atendimentos;
+CREATE POLICY "fila_atend_manager_select"
   ON public.fila_gira_atendimentos FOR SELECT
-  TO anon, authenticated
-  USING (true);
+  TO authenticated
+  USING (
+    public.is_admin()
+    OR (
+      public.is_active_medium_or_admin()
+      AND EXISTS (
+        SELECT 1
+        FROM public.fila_gira_sessoes s
+        WHERE s.id = sessao_id
+          AND s.cambono_id = auth.uid()
+      )
+    )
+  );
 
 DROP POLICY IF EXISTS "fila_atend_public_insert_online" ON public.fila_gira_atendimentos;
 CREATE POLICY "fila_atend_public_insert_online"
   ON public.fila_gira_atendimentos FOR INSERT
   TO anon, authenticated
-  WITH CHECK (canal_origem = 'online' AND status = 'aguardando');
+  WITH CHECK (
+    canal_origem = 'online'
+    AND status = 'aguardando'
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.status = 'aberta'
+        AND s.data_gira = (now() AT TIME ZONE 'America/Sao_Paulo')::date
+        AND (s.hora_abertura IS NULL OR (now() AT TIME ZONE 'America/Sao_Paulo')::time >= s.hora_abertura)
+        AND (s.hora_fechamento IS NULL OR (now() AT TIME ZONE 'America/Sao_Paulo')::time < s.hora_fechamento)
+    )
+  );
+
+DROP POLICY IF EXISTS "fila_atend_cambono_insert_presencial" ON public.fila_gira_atendimentos;
+CREATE POLICY "fila_atend_cambono_insert_presencial"
+  ON public.fila_gira_atendimentos FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    canal_origem = 'presencial'
+    AND status = 'aguardando'
+    AND public.is_active_medium_or_admin()
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.status = 'aberta'
+        AND s.cambono_id = auth.uid()
+    )
+  );
 
 DROP POLICY IF EXISTS "fila_atend_admin_manage" ON public.fila_gira_atendimentos;
 CREATE POLICY "fila_atend_admin_manage"
@@ -1144,6 +1234,29 @@ CREATE POLICY "fila_atend_admin_manage"
   TO authenticated
   USING (public.is_admin())
   WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS "fila_atend_cambono_update" ON public.fila_gira_atendimentos;
+CREATE POLICY "fila_atend_cambono_update"
+  ON public.fila_gira_atendimentos FOR UPDATE
+  TO authenticated
+  USING (
+    public.is_active_medium_or_admin()
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.cambono_id = auth.uid()
+    )
+  )
+  WITH CHECK (
+    public.is_active_medium_or_admin()
+    AND EXISTS (
+      SELECT 1
+      FROM public.fila_gira_sessoes s
+      WHERE s.id = sessao_id
+        AND s.cambono_id = auth.uid()
+    )
+  );
 
 -- 7.8 Controle de Presença em Giras e Trabalhos (TUPTA-25)
 CREATE TABLE IF NOT EXISTS public.presenca_giras (

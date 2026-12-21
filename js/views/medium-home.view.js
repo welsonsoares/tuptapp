@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatBRL, getGreeting } from '../utils/format.js';
+import { escapeHtml, formatBRL, formatDateBR, getGreeting } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 
@@ -15,6 +15,14 @@ export function renderMediumHomeView() {
   const firstName = escapeHtml(String(user?.nome || 'Médium').trim().split(/\s+/)[0]);
   const unreadNotifications = store.getUnreadNotificationsCount();
   const unreadDirectionReplies = store.getUnreadDirectionRepliesCount();
+  const today = new Date();
+  const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const assignedQueue = store.getFilaGiraSessoes().find(
+    (session) =>
+      session.cambonoId === user?.uid &&
+      session.status === 'aberta' &&
+      session.data >= todayIso
+  );
 
   return `
     <section class="hero-banner hero-banner--medium medium-home-welcome">
@@ -53,6 +61,19 @@ export function renderMediumHomeView() {
           <span class="btn-arrow">${icons.arrowRight}</span>
         </button>
       </section>
+
+      ${
+        assignedQueue
+          ? `<button type="button" class="medium-home-queue-card" data-go="fila-gira">
+              <span class="medium-home-queue-icon">${icons.queue}</span>
+              <span class="medium-home-queue-copy">
+                <strong>Fila de Consulentes atribuída a você</strong>
+                <span>${escapeHtml(assignedQueue.titulo)} · ${formatDateBR(assignedQueue.data)} · ${escapeHtml(assignedQueue.horaAbertura || '--:--')}–${escapeHtml(assignedQueue.horaFechamento || '--:--')}</span>
+              </span>
+              <span class="medium-home-queue-arrow">${icons.chevronRight}</span>
+            </button>`
+          : ''
+      }
 
       <div class="medium-home-highlights">
         <button type="button" class="card medium-home-link-row" data-go="comunicados">

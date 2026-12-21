@@ -78,6 +78,13 @@ function renderScreen(route) {
     return;
   }
 
+  if (route === 'fila-gira' && !store.state.user) {
+    appRoot.innerHTML = renderFilaGiraView();
+    bindFilaGiraEvents(appRoot);
+    enhanceForms(appRoot);
+    return;
+  }
+
   // REGRA CRÍTICA (TUPTA-04): Usuário inativo nunca entra em rota restrita
   if (store.state.user && store.state.user.status === 'inativo') {
     store.signOutSupabase();

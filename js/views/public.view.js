@@ -4,6 +4,7 @@ import { store } from '../store.js';
 import { router } from '../router.js';
 import { closeModal, openModal, showToast } from '../components/shell.js';
 import { supabaseService } from '../services/supabase.service.js';
+import { selectFilaGiraSession } from './fila-gira.view.js';
 
 let publicScreenState = 'home';
 
@@ -508,7 +509,8 @@ export function bindPublicEvents(container) {
     btn.addEventListener('click', () => {
       const ev = (store.state.eventos || []).find((item) => item.id === btn.dataset.publicEvent);
       if (!ev) return;
-      const hasOpenQueue = store.state.filaGira?.sessaoAtiva?.status === 'aberta';
+      const queueSession = store.getFilaGiraSessoes().find((session) => session.eventoId === ev.id);
+      const hasOpenQueue = queueSession?.status === 'aberta';
       openModal({
         title: ev.titulo,
         bodyHtml: `
@@ -531,6 +533,7 @@ export function bindPublicEvents(container) {
         onMount: (root) => {
           root.querySelector('#btn-public-event-queue')?.addEventListener('click', () => {
             closeModal();
+            selectFilaGiraSession(queueSession.id);
             router.navigate('fila-gira');
           });
         }

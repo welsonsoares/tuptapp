@@ -237,6 +237,66 @@ function mapProfileToMedium(p) {
   };
 }
 
+function mapQueueSession(row) {
+  return {
+    id: row.id,
+    eventoId: row.evento_id || '',
+    titulo: row.titulo_gira,
+    data: row.data_gira,
+    status: row.status,
+    horaAbertura: row.hora_abertura ? String(row.hora_abertura).slice(0, 5) : '',
+    horaFechamento: row.hora_fechamento ? String(row.hora_fechamento).slice(0, 5) : '',
+    cambonoId: row.cambono_id || '',
+    limiteOnline: row.limite_online_hora || '',
+    limitePresencial: row.limite_presencial_hora || ''
+  };
+}
+
+function mapQueueEntity(row) {
+  return {
+    id: row.id,
+    sessaoId: row.sessao_id,
+    nome: row.nome_entidade,
+    linha: row.linha_trabalho || '',
+    mediumResponsavel: row.medium_responsavel || '',
+    ativa: Boolean(row.ativa)
+  };
+}
+
+function mapQueueAttendance(row) {
+  return {
+    id: row.id,
+    sessaoId: row.sessao_id,
+    consulenteNome: row.consulente_nome,
+    canal: row.canal_origem,
+    entidadeId: row.entidade_id || null,
+    status: row.status,
+    observacao: row.observacao_cambono || '',
+    ordem: Number(row.ordem || 0),
+    criadoEm: row.created_at ? new Date(row.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '',
+    chamadoEm: row.chamado_em || '',
+    finalizadoEm: row.finalizado_em || ''
+  };
+}
+
+async function syncFilaGiraData(client) {
+  const [sessionsResult, entitiesResult, attendanceResult] = await Promise.all([
+    client.from('fila_gira_sessoes').select('*').order('data_gira'),
+    client.from('fila_gira_entidades').select('*').order('created_at'),
+    client.from('fila_gira_atendimentos').select('*').order('ordem')
+  ]);
+  const error = sessionsResult.error || entitiesResult.error || attendanceResult.error;
+  if (error) return { ok: false, error: error.message };
+
+  const sessions = (sessionsResult.data || []).map(mapQueueSession);
+  store.state.filaGira.sessoes = sessions;
+  store.state.filaGira.sessaoAtiva =
+    sessions.find((session) => session.status === 'aberta') || sessions[sessions.length - 1] || null;
+  store.state.filaGira.entidades = (entitiesResult.data || []).map(mapQueueEntity);
+  store.state.filaGira.atendimentos = (attendanceResult.data || []).map(mapQueueAttendance);
+  return { ok: true };
+}
+
 export const supabaseService = {
   isConfigured() {
     return isSupabaseConfigured();
@@ -435,6 +495,8 @@ export const supabaseService = {
         visibilidade: c.visibilidade || 'publico'
       }));
     }
+    const filaResult = await syncFilaGiraData(client);
+    if (!filaResult.ok) console.warn(`Não foi possível sincronizar a fila: ${filaResult.error}`);
     store.save();
   },
 
@@ -636,6 +698,8 @@ export const supabaseService = {
       }
     }
 
+    const filaResult = await syncFilaGiraData(client);
+    if (!filaResult.ok) console.warn(`Não foi possível sincronizar a fila: ${filaResult.error}`);
     store.save();
   },
 
@@ -1599,9 +1663,26 @@ export const supabaseService = {
     }
 
     Object.assign(record, updates);
+    let warning = '';
+    const queueSession = store.getFilaGiraSessoes().find((session) => session.eventoId === id);
+    if (queueSession) {
+      queueSession.titulo = updates.titulo;
+      queueSession.data = updates.data;
+      if (client) {
+        const { data: queueUpdated, error: queueError } = await client
+          .from('fila_gira_sessoes')
+          .update({ titulo_gira: updates.titulo, data_gira: updates.data })
+          .eq('evento_id', id)
+          .select('id')
+          .maybeSingle();
+        if (queueError || !queueUpdated) {
+          warning = `Evento atualizado, mas a data/título da fila não foi sincronizada: ${queueError?.message || 'fila vinculada não encontrada.'}`;
+        }
+      }
+    }
     store.state.eventos.sort((a, b) => a.data.localeCompare(b.data));
     store.save();
-    return { ok: true, record };
+    return { ok: true, record, warning };
   },
 
   async deleteCalendarEvent(id) {
@@ -1620,6 +1701,11 @@ export const supabaseService = {
     }
 
     store.state.eventos = store.state.eventos.filter((event) => event.id !== id);
+    store.getFilaGiraSessoes()
+      .filter((session) => session.eventoId === id)
+      .forEach((session) => {
+        session.eventoId = '';
+      });
     store.save();
     return { ok: true };
   },
@@ -2214,66 +2300,241 @@ export const supabaseService = {
   },
 
   async saveFilaGiraSession(sessionData) {
-    store.abrirSessaoFilaGira(sessionData);
-    const client = getSupabaseClient();
     const user = store.state.user;
-    if (client && user) {
-      try {
-        await client.from('fila_gira_sessoes').insert({
-          titulo_gira: store.state.filaGira.sessaoAtiva.titulo,
-          data_gira: store.state.filaGira.sessaoAtiva.data,
-          status: 'aberta',
-          limite_online_hora: store.state.filaGira.sessaoAtiva.limiteOnline,
-          limite_presencial_hora: store.state.filaGira.sessaoAtiva.limitePresencial,
-          aberta_por: user.uid
-        });
-      } catch (err) {
-        console.warn('Falha ao salvar sessão da fila no Supabase:', err);
-      }
+    if (user?.perfil !== 'admin') {
+      return { ok: false, error: 'Somente a Administração pode criar filas.' };
     }
+    const client = getSupabaseClient();
+    const record = {
+      evento_id: sessionData.eventoId || null,
+      titulo_gira: String(sessionData.titulo || 'Gira da Casa').trim(),
+      data_gira: sessionData.data || new Date().toISOString().slice(0, 10),
+      status: 'aberta',
+      hora_abertura: sessionData.horaAbertura || null,
+      hora_fechamento: sessionData.horaFechamento || null,
+      cambono_id: sessionData.cambonoId || null,
+      limite_online_hora: sessionData.horaFechamento || sessionData.limiteOnline || '19:30',
+      limite_presencial_hora: sessionData.horaFechamento || sessionData.limitePresencial || '20:00',
+      aberta_por: user.uid
+    };
+
+    let id = `sess-${Date.now()}`;
+    if (client) {
+      const { data, error } = await client
+        .from('fila_gira_sessoes')
+        .insert(record)
+        .select('*')
+        .single();
+      if (error) return { ok: false, error: error.message };
+      id = data.id;
+    }
+
+    const session = store.abrirSessaoFilaGira({
+      id,
+      eventoId: sessionData.eventoId || '',
+      titulo: record.titulo_gira,
+      data: record.data_gira,
+      horaAbertura: sessionData.horaAbertura || '',
+      horaFechamento: sessionData.horaFechamento || '',
+      cambonoId: sessionData.cambonoId || '',
+      limiteOnline: record.limite_online_hora,
+      limitePresencial: record.limite_presencial_hora
+    });
+    return { ok: true, session, localOnlyWarning: !client };
+  },
+
+  async setFilaGiraSessionStatus(sessionId, status) {
+    const user = store.state.user;
+    if (user?.perfil !== 'admin' || !['aberta', 'encerrada'].includes(status)) {
+      return { ok: false, error: 'Apenas a Administração pode alterar o estado da fila.' };
+    }
+    const session = store.getFilaGiraSessoes().find((item) => item.id === sessionId);
+    if (!session) return { ok: false, error: 'Sessão da fila não encontrada.' };
+    const client = getSupabaseClient();
+    if (client) {
+      const { data, error } = await client
+        .from('fila_gira_sessoes')
+        .update({ status })
+        .eq('id', sessionId)
+        .select('id')
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!data) return { ok: false, error: 'Sessão não encontrada ou sem permissão.' };
+    }
+
+    session.status = status;
+    if (store.state.filaGira.sessaoAtiva?.id === sessionId) {
+      store.state.filaGira.sessaoAtiva.status = status;
+    }
+    store.save();
     return { ok: true };
   },
 
-  async addFilaGiraEntidade(entData) {
-    const created = store.adicionarEntidadeFilaGira(entData);
-    if (!created) return { ok: false, error: 'Informe o nome da entidade.' };
+  async addFilaGiraEntidade({ sessaoId = store.state.filaGira?.sessaoAtiva?.id, ...entData }) {
+    const user = store.state.user;
+    const session = store.getFilaGiraSessoes().find((item) => item.id === sessaoId);
+    const canManage =
+      user?.perfil === 'admin' ||
+      (user?.role === 'medium' && user.uid === session?.cambonoId && user.status === 'ativo');
+    const nome = String(entData.nome || '').trim();
+    if (!canManage) return { ok: false, error: 'Somente a Administração ou o cambono responsável pode editar as entidades.' };
+    if (!nome) return { ok: false, error: 'Informe o nome da entidade.' };
+    if (!session) return { ok: false, error: 'Sessão da fila não encontrada.' };
+
     const client = getSupabaseClient();
-    if (client && store.state.filaGira?.sessaoAtiva?.id) {
-      try {
-        await client.from('fila_gira_entidades').insert({
-          sessao_id: store.state.filaGira.sessaoAtiva.id,
-          nome_entidade: created.nome,
-          linha_trabalho: created.linha,
-          medium_responsavel: created.mediumResponsavel,
+    let entity;
+    if (client) {
+      const { data, error } = await client
+        .from('fila_gira_entidades')
+        .insert({
+          sessao_id: sessaoId,
+          nome_entidade: nome,
+          linha_trabalho: String(entData.linha || '').trim(),
+          medium_responsavel: String(entData.mediumResponsavel || '').trim(),
           ativa: true
-        });
-      } catch (err) {
-        console.warn('Falha ao persistir entidade da gira no Supabase:', err);
-      }
+        })
+        .select('*')
+        .single();
+      if (error) return { ok: false, error: error.message };
+      entity = mapQueueEntity(data);
+    } else {
+      entity = {
+        id: `ent-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+        sessaoId,
+        nome,
+        linha: String(entData.linha || '').trim(),
+        mediumResponsavel: String(entData.mediumResponsavel || '').trim(),
+        ativa: true
+      };
     }
-    return { ok: true, entidade: created };
+    if (!entity) return { ok: false, error: 'Não foi possível cadastrar a entidade.' };
+    store.state.filaGira.entidades.push(entity);
+    store.save();
+    return { ok: true, entidade: entity, localOnlyWarning: !client };
   },
 
-  async enqueueConsulenteFilaGira(entryData) {
-    const item = store.entrarNaFilaGira(entryData);
-    if (!item) return { ok: false, error: 'Fila encerrada ou nome inválido.' };
-    const client = getSupabaseClient();
-    if (client && store.state.filaGira?.sessaoAtiva?.id) {
-      try {
-        await client.from('fila_gira_atendimentos').insert({
-          sessao_id: store.state.filaGira.sessaoAtiva.id,
-          entidade_id: null,
-          consulente_nome: item.consulenteNome,
-          canal_origem: item.canal,
-          status: 'aguardando',
-          observacao_cambono: item.observacao,
-          ordem: item.ordem
-        });
-      } catch (err) {
-        console.warn('Falha ao inserir consulente na fila no Supabase:', err);
-      }
+  async enqueueConsulenteFilaGira({
+    sessaoId = store.state.filaGira?.sessaoAtiva?.id,
+    consulenteNome,
+    canal = 'online',
+    observacao = '',
+    entidadeId = null
+  }) {
+    const session = store.getFilaGiraSessoes().find((item) => item.id === sessaoId);
+    if (!session || !store.isFilaGiraSessionOpen(session)) {
+      return { ok: false, error: 'A fila não está aberta neste horário.' };
     }
+    const user = store.state.user;
+    const canManage =
+      user?.perfil === 'admin' ||
+      (user?.role === 'medium' && user.uid === session.cambonoId && user.status === 'ativo');
+    if (canal === 'presencial' && !canManage) {
+      return { ok: false, error: 'Somente a Administração ou o cambono responsável pode registrar atendimentos presenciais.' };
+    }
+    const nome = String(consulenteNome || '').trim();
+    if (!nome) return { ok: false, error: 'Informe o nome do consulente.' };
+    if (entidadeId && !store.state.filaGira.entidades.some((item) => item.id === entidadeId && item.sessaoId === sessaoId)) {
+      return { ok: false, error: 'A entidade selecionada não pertence a esta fila.' };
+    }
+
+    const currentEntries = store.state.filaGira.atendimentos.filter((entry) => entry.sessaoId === sessaoId);
+    const nextOrder = Math.max(0, ...currentEntries.map((entry) => Number(entry.ordem || 0))) + 1;
+    const client = getSupabaseClient();
+    let item;
+    if (client) {
+      const attendance = {
+        sessao_id: sessaoId,
+        entidade_id: entidadeId || null,
+        consulente_nome: nome,
+        canal_origem: canal,
+        status: 'aguardando',
+        observacao_cambono: String(observacao || '').trim()
+      };
+      const insertQuery = client.from('fila_gira_atendimentos').insert(attendance);
+      if (canManage) {
+        const { data, error } = await insertQuery.select('*').single();
+        if (error) return { ok: false, error: error.message };
+        item = mapQueueAttendance(data);
+      } else {
+        const { error } = await insertQuery;
+        if (error) return { ok: false, error: error.message };
+        item = {
+          id: `at-local-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          sessaoId,
+          consulenteNome: nome,
+          canal,
+          entidadeId: entidadeId || null,
+          status: 'aguardando',
+          observacao: String(observacao || '').trim(),
+          ordem: nextOrder,
+          criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+        };
+      }
+    } else {
+      const now = new Date();
+      item = {
+        id: `at-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        sessaoId,
+        consulenteNome: nome,
+        canal,
+        entidadeId: entidadeId || null,
+        status: 'aguardando',
+        observacao: String(observacao || '').trim(),
+        ordem: nextOrder,
+        criadoEm: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      };
+    }
+    if (!item) return { ok: false, error: 'Não foi possível incluir o consulente na fila.' };
+    store.state.filaGira.atendimentos.push(item);
+    store.save();
     return { ok: true, item };
+  },
+
+  async updateFilaGiraAttendance(attendanceId, patch = {}) {
+    const item = store.state.filaGira.atendimentos.find((entry) => entry.id === attendanceId);
+    const session = item && store.getFilaGiraSessoes().find((entry) => entry.id === item.sessaoId);
+    const user = store.state.user;
+    const canManage =
+      user?.perfil === 'admin' ||
+      (user?.role === 'medium' && user.uid === session?.cambonoId && user.status === 'ativo');
+    if (!item || !session) return { ok: false, error: 'Atendimento ou sessão não encontrados.' };
+    if (!canManage) return { ok: false, error: 'Somente a Administração ou o cambono responsável pode atualizar esta fila.' };
+
+    const updates = {};
+    if (patch.status && ['aguardando', 'em_atendimento', 'finalizado'].includes(patch.status)) {
+      updates.status = patch.status;
+      updates.chamado_em = patch.status === 'em_atendimento' ? new Date().toISOString() : null;
+      updates.finalizado_em = patch.status === 'finalizado' ? new Date().toISOString() : null;
+    }
+    if (patch.entidadeId !== undefined) {
+      if (patch.entidadeId && !store.state.filaGira.entidades.some((entity) => entity.id === patch.entidadeId && entity.sessaoId === item.sessaoId)) {
+        return { ok: false, error: 'A entidade selecionada não pertence a esta fila.' };
+      }
+      updates.entidade_id = patch.entidadeId || null;
+    }
+    if (Object.keys(updates).length === 0) return { ok: false, error: 'Nenhuma alteração válida foi informada.' };
+
+    const client = getSupabaseClient();
+    if (client) {
+      const { data, error } = await client
+        .from('fila_gira_atendimentos')
+        .update(updates)
+        .eq('id', attendanceId)
+        .select('*')
+        .maybeSingle();
+      if (error) return { ok: false, error: error.message };
+      if (!data) return { ok: false, error: 'Atendimento não encontrado ou sem permissão.' };
+      Object.assign(item, mapQueueAttendance(data));
+    } else {
+      if (updates.status) {
+        item.status = updates.status;
+        item.chamadoEm = updates.chamado_em || '';
+        item.finalizadoEm = updates.finalizado_em || '';
+      }
+      if (updates.entidade_id !== undefined) item.entidadeId = updates.entidade_id;
+    }
+    store.save();
+    return { ok: true };
   },
 
   async replyDirectionMessage(msgId, resposta) {

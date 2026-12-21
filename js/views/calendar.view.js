@@ -2,13 +2,63 @@ import { icons } from '../utils/icons.js';
 import { escapeHtml, formatCompetencia, formatDateBR, formatDayMonthPill, formatHorarioEvento, shiftCompetencia } from '../utils/format.js';
 import { store } from '../store.js';
 import { supabaseService } from '../services/supabase.service.js';
-import { openModal, showToast } from '../components/shell.js';
+import { closeModal, openModal, showToast } from '../components/shell.js';
 import { router } from '../router.js';
+import { selectFilaGiraSession } from './fila-gira.view.js';
 
 function renderCalendarEventForm(event = null) {
   const isEditing = Boolean(event);
   const tipo = event?.tipo || 'gira';
   const visibilidade = event?.visibilidade || 'publico';
+  const queueSession = event
+    ? store.getFilaGiraSessoes().find((session) => session.eventoId === event.id)
+    : null;
+  const cambonos = store.state.mediums.filter(
+    (medium) => medium.role === 'medium' && medium.status === 'ativo'
+  );
+  const cambonoOptions = cambonos
+    .map(
+      (medium) =>
+        `<option value="${escapeHtml(medium.id)}">${escapeHtml(medium.nome)}</option>`
+    )
+    .join('');
+  const queueOption = queueSession
+    ? `<div class="calendar-queue-existing card-soft">
+        <strong>Fila da Consulência criada</strong>
+        <span>${escapeHtml(queueSession.horaAbertura || '--:--')}–${escapeHtml(queueSession.horaFechamento || '--:--')} · Cambono: ${escapeHtml(cambonos.find((medium) => medium.id === queueSession.cambonoId)?.nome || 'Responsável selecionado')}</span>
+      </div>`
+    : `<section class="calendar-queue-setup">
+        <label class="calendar-queue-toggle" for="ev-create-queue">
+          <input id="ev-create-queue" type="checkbox" ${cambonos.length ? '' : 'disabled'} />
+          <span>
+            <strong>Criar Fila da Consulencia</strong>
+            <small>Agende os horários e escolha o cambono responsável.</small>
+          </span>
+        </label>
+        ${
+          cambonos.length
+            ? `<div class="calendar-queue-fields" id="ev-queue-fields" hidden>
+                <div class="input-group">
+                  <label class="input-label" for="ev-queue-open">Horário de abertura da fila *</label>
+                  <div class="input-box"><input id="ev-queue-open" type="time" step="60" lang="pt-BR" /></div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label" for="ev-queue-close">Horário de fechamento da fila *</label>
+                  <div class="input-box"><input id="ev-queue-close" type="time" step="60" lang="pt-BR" /></div>
+                </div>
+                <div class="input-group">
+                  <label class="input-label" for="ev-queue-cambono">Selecionar Cambono *</label>
+                  <div class="input-box">
+                    <select id="ev-queue-cambono">
+                      <option value="">Selecione o médium responsável</option>
+                      ${cambonoOptions}
+                    </select>
+                  </div>
+                </div>
+              </div>`
+            : '<small class="calendar-queue-warning">Cadastre ou ative um médium antes de criar a fila.</small>'
+        }
+      </section>`;
 
   return `
     <form id="calendar-event-form" class="login-form">
@@ -20,6 +70,7 @@ function renderCalendarEventForm(event = null) {
         <label class="input-label" for="ev-data">Data *</label>
         <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(event?.data || `${store.state.selectedCalendarMonth}-15`)}" required /></div>
       </div>
+      ${queueOption}
       ${
         isEditing
           ? `
@@ -68,6 +119,23 @@ function renderCalendarEventForm(event = null) {
 }
 
 function bindCalendarEventForm(root, close, event = null) {
+  const queueToggle = root.querySelector('#ev-create-queue');
+  const queueFields = root.querySelector('#ev-queue-fields');
+  const queueInputs = [
+    root.querySelector('#ev-queue-open'),
+    root.querySelector('#ev-queue-close'),
+    root.querySelector('#ev-queue-cambono')
+  ].filter(Boolean);
+  const updateQueueFields = () => {
+    const enabled = Boolean(queueToggle?.checked);
+    if (queueFields) queueFields.hidden = !enabled;
+    queueInputs.forEach((input) => {
+      input.required = enabled;
+    });
+  };
+  queueToggle?.addEventListener('change', updateQueueFields);
+  updateQueueFields();
+
   root.querySelector('#calendar-event-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const form = e.currentTarget;
@@ -83,18 +151,53 @@ function bindCalendarEventForm(root, close, event = null) {
       descricao: form.querySelector('#ev-descricao').value
     };
 
-    submitButton.disabled = true;
-    const result = event
-      ? await supabaseService.updateCalendarEvent(event.id, values)
-      : await supabaseService.createCalendarEvent(values);
-    close();
-    if (!result.ok) {
-      showToast(`Erro: ${result.error}`);
-      return;
+    let queueConfig = null;
+    if (queueToggle?.checked) {
+      const horaAbertura = root.querySelector('#ev-queue-open')?.value || '';
+      const horaFechamento = root.querySelector('#ev-queue-close')?.value || '';
+      const cambonoId = root.querySelector('#ev-queue-cambono')?.value || '';
+      if (horaAbertura >= horaFechamento) {
+        showToast('O fechamento da fila deve ser posterior à abertura.');
+        return;
+      }
+      queueConfig = { horaAbertura, horaFechamento, cambonoId };
     }
 
-    router.render();
-    showToast(event ? 'Evento atualizado no calendário!' : 'Evento publicado no calendário!');
+    submitButton.disabled = true;
+    try {
+      const result = event
+        ? await supabaseService.updateCalendarEvent(event.id, values)
+        : await supabaseService.createCalendarEvent(values);
+      if (!result.ok) {
+        showToast(`Erro: ${result.error}`);
+        return;
+      }
+
+      let queueResult = null;
+      if (queueConfig) {
+        queueResult = await supabaseService.saveFilaGiraSession({
+          ...queueConfig,
+          eventoId: result.record.id,
+          titulo: result.record.titulo,
+          data: result.record.data
+        });
+      }
+      close();
+      router.render();
+      if (result.warning) {
+        showToast(result.warning);
+      } else if (queueResult && !queueResult.ok) {
+        showToast(`Evento salvo, mas a fila não foi criada: ${queueResult.error}. Edite o evento para tentar novamente.`);
+      } else if (queueResult?.localOnlyWarning) {
+        showToast('Evento e fila salvos neste dispositivo; não foram sincronizados com o Supabase.');
+      } else {
+        showToast(event ? 'Evento atualizado no calendário!' : 'Evento publicado no calendário!');
+      }
+    } catch (error) {
+      showToast(`Não foi possível salvar o evento: ${error.message || 'Tente novamente.'}`);
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 }
 
@@ -368,6 +471,7 @@ export function bindCalendarEvents(container) {
       const ev = store.state.eventos.find((item) => item.id === btn.dataset.eventId);
       if (!ev) return;
       const isAdmin = store.state.user?.perfil === 'admin';
+      const queueSession = store.getFilaGiraSessoes().find((session) => session.eventoId === ev.id);
       openModal({
         title: ev.titulo,
         bodyHtml: `
@@ -377,6 +481,13 @@ export function bindCalendarEvents(container) {
               <strong>Horário:</strong> ${escapeHtml(formatHorarioEvento(ev.horario))}
             </div>
             <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${escapeHtml(ev.descricao)}</p>
+            ${
+              queueSession
+                ? `<button type="button" class="btn-primary" id="btn-calendar-event-queue">
+                    ${icons.queue}<span>Acessar Fila da Consulência</span>
+                  </button>`
+                : ''
+            }
             ${
               isAdmin
                 ? `
@@ -396,6 +507,11 @@ export function bindCalendarEvents(container) {
           </div>
         `,
         onMount: (root) => {
+          root.querySelector('#btn-calendar-event-queue')?.addEventListener('click', () => {
+            closeModal();
+            selectFilaGiraSession(queueSession.id);
+            router.navigate('fila-gira');
+          });
           root.querySelector('#btn-edit-calendar-event')?.addEventListener('click', () => {
             openCalendarEventEditor(ev);
           });
