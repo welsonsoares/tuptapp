@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatBRL, formatDateBR } from '../utils/format.js';
+import { escapeHtml, formatBRL, formatDateBR, formatHorario24 } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 import { supabaseService } from '../services/supabase.service.js';
@@ -56,7 +56,7 @@ export function renderComunicadosView() {
             <img src="${escapeHtml(c.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(c.titulo)}" class="notice-thumb" />
             <div class="notice-content">
               <h3>${escapeHtml(c.titulo)}</h3>
-              <p>${escapeHtml(c.resumo)}</p>
+              <p>${escapeHtml(formatHorario24(c.resumo))}</p>
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap">
                 <span style="font-size:0.74rem;color:var(--text-muted)">Publicado em ${formatDateBR(c.data)} · ${(c.visibilidade || 'mediuns') === 'publico' ? 'Público' : 'Interno'}</span>
                 <button type="button" class="btn-link" data-share-wa="${escapeHtml(c.id)}" style="font-size:0.78rem">Compartilhar no WhatsApp</button>
@@ -685,7 +685,7 @@ export function renderMenuView() {
                     ${!n.lida ? '<span class="badge badge--gold">Nova</span>' : ''}
                     <span class="text-muted" style="font-size:0.72rem">• ${escapeHtml(n.criadoEm || '')}</span>
                   </div>
-                  <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(n.mensagem)}</p>
+                  <p style="margin:4px 0 0;font-size:0.82rem;color:var(--text-secondary)">${escapeHtml(formatHorario24(n.mensagem))}</p>
                 </div>
                 <div style="display:flex;gap:6px;flex-shrink:0">
                   ${
@@ -737,7 +737,7 @@ export function bindSecondaryEvents(container) {
     btn.addEventListener('click', () => {
       const com = store.state.comunicados.find((item) => item.id === btn.dataset.shareWa);
       if (!com) return;
-      const text = `*TUPTA — ${com.titulo}*\n${com.resumo}\n_(Tenda de Umbanda Pai Tomé das Almas)_`;
+      const text = `*TUPTA — ${com.titulo}*\n${formatHorario24(com.resumo)}\n_(Tenda de Umbanda Pai Tomé das Almas)_`;
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     });
   });

@@ -919,3 +919,272 @@
     max-width: 920px;
   }
 }
+
+
+/* ==================================================================
+   IDENTIDADE VISUAL UNIFICADA — baseada na Área Aberta
+   (somente estilo; sem alteração de estrutura ou comportamento)
+   ================================================================== */
+
+/* Fundo geral: creme com brilho dourado discreto */
+body,
+.app-body-layout {
+  background-color: var(--bg-app);
+}
+
+.app-content-column {
+  background-image:
+    radial-gradient(ellipse at 100% 30%, rgba(212, 163, 56, 0.07), transparent 24%),
+    radial-gradient(ellipse at 0% 65%, rgba(212, 163, 56, 0.05), transparent 22%);
+}
+
+/* Cabeçalho do app com faixa decorativa (folhas, vela e chapéu) */
+.app-header {
+  background-color: rgba(251, 247, 240, 0.97);
+  background-image:
+    linear-gradient(90deg, rgba(251, 247, 240, 1) 0%, rgba(251, 247, 240, 0.9) 55%, rgba(251, 247, 240, 0.25) 100%),
+    url('../assets/bg-faixa.jpg');
+  background-size: cover, cover;
+  background-position: center, right 20%;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.header-desktop-title,
+.header-brand span {
+  font-family: var(--font-title);
+  color: var(--brand-brown-dark);
+}
+
+/* Títulos */
+.screen-heading {
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--brand-brown-dark);
+  letter-spacing: 0.01em;
+}
+
+.section-title,
+.modal-title {
+  color: var(--brand-brown-dark);
+  font-weight: 800;
+}
+
+.modal-title { font-family: var(--font-title); }
+
+.section-title-left svg,
+.screen-heading svg { color: var(--brand-brown); }
+
+/* Cards e painéis */
+.card,
+.card-soft,
+.kpi-card,
+.row-item,
+.event-card,
+.attention-card,
+.menu-group-list {
+  border-color: var(--border-strong);
+  border-radius: var(--card-radius);
+  background-color: var(--bg-surface);
+  box-shadow: 0 2px 10px rgba(74, 45, 22, 0.055);
+}
+
+.card-soft { background-color: var(--surface-glass); border-radius: var(--radius-lg); }
+
+.card:hover,
+.event-card:hover,
+button.row-item:hover { border-color: var(--brand-gold); }
+
+/* Botões */
+.btn-primary {
+  background: var(--gradient-brand);
+  border-radius: 14px;
+  font-weight: 800;
+  box-shadow: 0 4px 14px rgba(82, 46, 19, 0.2);
+}
+
+.btn-primary:hover { filter: brightness(1.06); }
+
+.btn-secondary,
+.btn-chip {
+  background: #FFF1D5;
+  color: var(--brand-brown-dark);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+.btn-secondary:hover,
+.btn-chip:hover { background: #FBE6BE; border-color: var(--brand-gold); }
+
+.btn-chip--primary { background: var(--brand-brown); color: #FFFDF9; border-color: var(--brand-brown); }
+.btn-chip--primary:hover { background: var(--brand-brown-dark); }
+
+.btn-link { color: var(--brand-brown); font-weight: 700; }
+
+/* Campos de formulário */
+.input-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+}
+
+.input-box:focus-within {
+  border-color: var(--brand-gold);
+  box-shadow: var(--focus-ring);
+}
+
+.input-label { color: var(--brand-brown-dark); font-weight: 700; }
+
+/* Badges: formato de pílula consistente */
+.badge {
+  border-radius: var(--radius-pill);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+/* Abas e filtros */
+.filter-tab,
+.mediuns-main-tabs button,
+.mediuns-status-tabs button {
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--brand-brown-dark);
+  font-weight: 700;
+}
+
+.filter-tab.is-active,
+.mediuns-main-tabs button.is-active,
+.mediuns-status-tabs button.is-active,
+.filter-tab[aria-selected="true"] {
+  background: var(--brand-brown);
+  border-color: var(--brand-brown);
+  color: #FFFDF9;
+}
+
+/* Tabelas */
+.card table th,
+.modal-body table th {
+  background: #F5DEB5;
+  color: var(--brand-brown-dark);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.card table td,
+.modal-body table td { border-bottom: 1px solid var(--border-soft); }
+
+/* Modais */
+.modal-sheet {
+  background: var(--bg-app);
+  border: 1px solid var(--border-strong);
+  border-radius: 24px 24px 18px 18px;
+  box-shadow: var(--shadow-float);
+}
+
+.modal-header { border-bottom: 1px solid var(--border-strong); }
+
+/* Notificações e avisos */
+.toast { background: #3A2412; border-left-color: var(--brand-gold); border-radius: 14px; }
+.alert-box { background: var(--surface-glass); border-color: var(--border-strong); }
+
+/* Estado vazio */
+.empty-state-box {
+  background: var(--surface-glass);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--card-radius);
+  color: var(--text-secondary);
+}
+
+/* Ícones em cápsula dourada (mesmo padrão dos ícones da Área Aberta) */
+.quick-tile-icon,
+.menu-row-icon,
+.attention-icon,
+.kpi-icon {
+  background: #F5DEB5;
+  color: var(--brand-brown-dark);
+  border-radius: 14px;
+}
+
+/* Navegação: sidebar e barra inferior */
+.app-sidebar {
+  background: linear-gradient(180deg, var(--bg-surface) 0%, #FBF3E2 100%);
+  border-right: 1px solid var(--border-strong);
+}
+
+.sidebar-brand-title { font-family: var(--font-display); letter-spacing: 0.06em; color: var(--brand-brown-dark); }
+.sidebar-link.is-active { background: #F5DEB5; color: var(--brand-brown-dark); }
+.sidebar-link.is-active::before { background: var(--brand-gold); }
+.sidebar-nav-group { color: var(--brand-brown); letter-spacing: 0.08em; }
+
+.bottom-nav {
+  background: rgba(255, 253, 249, 0.97);
+  border-top: 1px solid var(--border-strong);
+  box-shadow: 0 -4px 18px rgba(74, 45, 22, 0.07);
+}
+
+.nav-item.is-active .nav-icon-wrap { background: #F5DEB5; color: var(--brand-brown-dark); }
+
+/* Cabeçalho dos dashboards (herói) com moldura dourada */
+.hero-banner { border: 1px solid rgba(212, 163, 56, 0.45); }
+.hero-banner h1 { font-family: var(--font-title); }
+
+/* Login e recuperação de senha: papel decorativo do design */
+.login-screen {
+  background-color: var(--bg-app);
+  background-image: url('../assets/bg-papel.jpg');
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+.login-hero-top { height: 72px; background: none; }
+.login-hero-top::after { display: none; }
+.login-body { margin-top: 0; }
+.login-title { font-family: var(--font-title); color: var(--brand-brown-dark); }
+.login-subtitle { color: var(--text-secondary); }
+
+@media (min-width: 900px) {
+  .login-screen { background-size: cover; background-position: center; }
+}
+
+/* Telas estreitas (320 px): evitar estouro em títulos longos */
+@media (max-width: 360px) {
+  .screen-heading { font-size: 1.1rem; }
+  .btn-primary,
+  .btn-secondary { padding-inline: 12px; }
+}
+
+.login-hero-bottom { background: none; height: 56px; }
+.login-hero-bottom::before,
+.login-hero-bottom::after { display: none; }
+
+@media (max-width: 767px) {
+  .hero-banner { border-left: 0; border-right: 0; }
+}
+
+/* Botões compactos (chips de ação) */
+.btn-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.btn-chip:active { transform: scale(0.98); }
+.btn-chip svg { flex-shrink: 0; }
+
+.filter-tab,
+.mediuns-status-tabs button,
+.mediuns-main-tabs button {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}

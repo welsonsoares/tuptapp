@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml } from '../utils/format.js';
+import { escapeHtml, formatHorario24 } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 import { supabase, isSupabaseConfigured } from '../supabase-config.js';
@@ -348,7 +348,7 @@ export function bindShellEvents(container) {
                     (c) => `
             <div class="card-soft">
               <strong>${escapeHtml(c.titulo)}</strong>
-              <p class="notification-copy">${escapeHtml(c.resumo)}</p>
+              <p class="notification-copy">${escapeHtml(formatHorario24(c.resumo))}</p>
             </div>
           `
                   )

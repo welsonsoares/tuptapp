@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatBRL, getGreeting } from '../utils/format.js';
+import { escapeHtml, formatBRL, formatHorario24, getGreeting } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 
@@ -80,7 +80,7 @@ export function renderMediumHomeView() {
               <img src="${escapeHtml(latestNotice.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(latestNotice.titulo)}" class="notice-thumb" />
               <div class="notice-content">
                 <h3>${escapeHtml(latestNotice.titulo)}</h3>
-                <p>${escapeHtml(latestNotice.resumo)}</p>
+                <p>${escapeHtml(formatHorario24(latestNotice.resumo))}</p>
               </div>
             </button>
           `

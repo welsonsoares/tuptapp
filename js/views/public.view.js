@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatDateBR, formatDayMonthPill } from '../utils/format.js';
+import { escapeHtml, formatDateBR, formatDayMonthPill, formatHorario24, formatHorarioEvento } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 import { closeModal, openModal, showToast } from '../components/shell.js';
@@ -103,11 +103,11 @@ export function renderPublicView() {
                     <h3>${escapeHtml(nextEvent.titulo)}</h3>
                     <p class="public-next-gira-time">
                       ${icons.clock}
-                      <span>${escapeHtml(nextEvent.horario || 'Horário a confirmar')}</span>
+                      <span>${escapeHtml(formatHorarioEvento(nextEvent.horario) || 'Horário a confirmar')}</span>
                     </p>
                     ${
                       gateInfo
-                        ? `<p class="public-next-gira-gates">${escapeHtml(gateInfo)}</p>`
+                        ? `<p class="public-next-gira-gates">${escapeHtml(formatHorario24(gateInfo))}</p>`
                         : ''
                     }
                   </div>
@@ -232,7 +232,7 @@ export function bindPublicEvents(container) {
                         </div>
                         <div class="event-info">
                           <h4>${escapeHtml(ev.titulo)}</h4>
-                          <p>${escapeHtml(ev.horario || '')}</p>
+                          <p>${escapeHtml(formatHorarioEvento(ev.horario))}</p>
                           ${ev.descricao ? `<p style="margin-top:4px;opacity:0.85">${escapeHtml(ev.descricao)}</p>` : ''}
                         </div>
                       </div>
@@ -279,7 +279,7 @@ export function bindPublicEvents(container) {
               ${icons.clock}
               <span>Horários das Giras</span>
             </div>
-            <div class="public-address-hours">${escapeHtml(houseConfig.horariosGiras)}</div>
+            <div class="public-address-hours">${escapeHtml(formatHorario24(houseConfig.horariosGiras))}</div>
           </div>
         </div>
       `
@@ -327,7 +327,7 @@ export function bindPublicEvents(container) {
           <div class="list-stack">
             <div class="card-soft">
               <strong>Data:</strong> ${formatDateBR(ev.data)}<br />
-              <strong>Horário:</strong> ${escapeHtml(ev.horario)}
+              <strong>Horário:</strong> ${escapeHtml(formatHorarioEvento(ev.horario))}
             </div>
             <p class="public-event-description">${escapeHtml(ev.descricao)}</p>
             ${

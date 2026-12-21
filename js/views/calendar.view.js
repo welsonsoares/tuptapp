@@ -1,5 +1,5 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatCompetencia, formatDateBR, formatDayMonthPill, shiftCompetencia } from '../utils/format.js';
+import { escapeHtml, formatCompetencia, formatDateBR, formatDayMonthPill, formatHorarioEvento, shiftCompetencia } from '../utils/format.js';
 import { store } from '../store.js';
 import { supabaseService } from '../services/supabase.service.js';
 import { openModal, showToast } from '../components/shell.js';
@@ -87,7 +87,7 @@ export function renderCalendarView() {
                   </div>
                   <div class="event-info">
                     <h4>${escapeHtml(ev.titulo)}</h4>
-                    <p>${escapeHtml(ev.horario)}</p>
+                    <p>${escapeHtml(formatHorarioEvento(ev.horario))}</p>
                   </div>
                   <span style="color:var(--text-secondary)">${icons.arrowRight}</span>
                 </button>
@@ -217,8 +217,12 @@ export function bindCalendarEvents(container) {
             <div class="input-box"><input id="ev-data" type="date" value="${escapeHtml(store.state.selectedCalendarMonth)}-15" required /></div>
           </div>
           <div class="input-group">
-            <label class="input-label">Horário</label>
-            <div class="input-box"><input id="ev-horario" type="text" placeholder="Ex.: A partir das 19h" /></div>
+            <label class="input-label">Horário de início (24 h)</label>
+            <div class="input-box"><input id="ev-horario" type="time" step="60" lang="pt-BR" placeholder="19:00" /></div>
+          </div>
+          <div class="input-group">
+            <label class="input-label">Abertura dos portões (24 h, opcional)</label>
+            <div class="input-box"><input id="ev-portoes" type="time" step="60" lang="pt-BR" placeholder="18:30" /></div>
           </div>
           <div class="input-group">
             <label class="input-label">Tipo</label>
@@ -252,7 +256,11 @@ export function bindCalendarEvents(container) {
           const res = await supabaseService.createCalendarEvent({
             titulo: root.querySelector('#ev-titulo').value,
             data: root.querySelector('#ev-data').value,
-            horario: root.querySelector('#ev-horario').value,
+            horario: (() => {
+              const inicio = root.querySelector('#ev-horario').value;
+              const portoes = root.querySelector('#ev-portoes')?.value;
+              return inicio && portoes ? `${inicio} · Portões às ${portoes}` : inicio;
+            })(),
             tipo: root.querySelector('#ev-tipo').value,
             visibilidade: root.querySelector('#ev-visibilidade').value,
             descricao: root.querySelector('#ev-descricao').value
@@ -299,7 +307,7 @@ export function bindCalendarEvents(container) {
           <div class="list-stack">
             <div class="card-soft">
               <strong>Data:</strong> ${formatDateBR(ev.data)}<br />
-              <strong>Horário:</strong> ${escapeHtml(ev.horario)}
+              <strong>Horário:</strong> ${escapeHtml(formatHorarioEvento(ev.horario))}
             </div>
             <p style="margin:0;font-size:0.9rem;line-height:1.5;color:var(--text-secondary)">${escapeHtml(ev.descricao)}</p>
           </div>

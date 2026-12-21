@@ -29,8 +29,8 @@
   --info-bar: #1D6FB8;
 
   /* Bordas e Sombras */
-  --border-soft: #E8DCC7;
-  --border-strong: #D7C6AA;
+  --border-soft: #EBDDC0;
+  --border-strong: #E3C99F;
   --shadow-card: 0 1px 3px rgba(74, 45, 22, 0.045), 0 8px 24px rgba(74, 45, 22, 0.055);
   --shadow-card-hover: 0 5px 16px rgba(74, 45, 22, 0.09);
   --shadow-sidebar: 4px 0 24px rgba(74, 45, 22, 0.035);
@@ -61,4 +61,11 @@
   --shadow-hover: 0 8px 22px rgba(74, 45, 22, 0.12);
   --touch-min: 44px;
   --sidebar-width-collapsed: 76px;
+}
+
+:root {
+  --surface-glass: rgba(255, 249, 239, 0.72);
+  --gradient-brand: linear-gradient(112deg, #804710 0%, #622E0A 54%, #522609 100%);
+  --font-title: Georgia, 'Times New Roman', serif;
+  --card-radius: 20px;
 }
