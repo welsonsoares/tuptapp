@@ -85,18 +85,214 @@ async function copyPixKey(pixKey) {
   return ok;
 }
 
+function formatShortCompetencia(competencia) {
+  const [month, year] = formatCompetencia(competencia).split('/');
+  return `${month.slice(0, 3)}/${year}`;
+}
+
+function getNextDueDate(day) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dueDay = Math.max(1, Number(day) || 10);
+  const makeDate = (year, month) => {
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    return new Date(year, month, Math.min(dueDay, lastDay));
+  };
+  let dueDate = makeDate(now.getFullYear(), now.getMonth());
+  if (dueDate < today) dueDate = makeDate(now.getFullYear(), now.getMonth() + 1);
+  const isoDate = `${dueDate.getFullYear()}-${String(dueDate.getMonth() + 1).padStart(2, '0')}-${String(dueDate.getDate()).padStart(2, '0')}`;
+  return formatDateBR(isoDate);
+}
+
+function renderMediumFeeDetailsView({ selectedCompetencia, mensalidades, user, fee }) {
+  const valorTotal = Number(fee.valorTotal) || 0;
+  const valorPago = Number(fee.valorPago) || 0;
+  const restante = Math.max(0, valorTotal - valorPago);
+  const isPaid = valorTotal > 0 && restante === 0;
+  const pct = valorTotal > 0 ? Math.min(100, Math.round((valorPago / valorTotal) * 100)) : 0;
+  const vencimentoDia = Number(fee.vencimentoDia || user?.vencimento_dia) || 10;
+  const periods = Object.entries(mensalidades || {})
+    .filter(([competencia, monthly]) => /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) && monthly)
+    .map(([competencia, monthly]) => ({ ...monthly, competencia }));
+
+  if (!periods.some((period) => period.competencia === selectedCompetencia)) {
+    periods.push({ ...fee, competencia: selectedCompetencia, pagamentos: fee.pagamentos || [] });
+  }
+  periods.sort((a, b) => b.competencia.localeCompare(a.competencia));
+
+  const historyHtml = periods
+    .map((period) => {
+      const payments = Array.isArray(period.pagamentos)
+        ? [...period.pagamentos].sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))
+        : [];
+      const periodPaid =
+        Number(period.valorTotal) > 0 && Number(period.valorPago) >= Number(period.valorTotal);
+      const latestPayment = payments.find((payment) => payment.data);
+      const periodStatus = periodPaid ? 'Pago' : 'Pendente';
+      const periodBadge = periodPaid ? 'badge--pago' : 'badge--pendente';
+      const paymentDetails = payments.length
+        ? payments
+            .map((payment) => {
+              const validationStatus = payment.status_validacao || 'validado';
+              const validationBadge =
+                validationStatus === 'validado'
+                  ? 'badge--pago'
+                  : validationStatus === 'rejeitado'
+                    ? 'badge--atrasado'
+                    : 'badge--pendente';
+              const validationLabel =
+                validationStatus === 'validado'
+                  ? 'Confirmado'
+                  : validationStatus === 'rejeitado'
+                    ? 'Recusado'
+                    : 'Aguardando validação';
+
+              return `
+                <article class="fee-history-payment">
+                  <div class="fee-history-payment-heading">
+                    <div>
+                      <strong>${formatBRL(payment.valor)}</strong>
+                      <span>${formatDateBR(payment.data)}</span>
+                    </div>
+                    <span class="badge ${validationBadge}">${validationLabel}</span>
+                  </div>
+                  <p>${escapeHtml(payment.descricao || 'Pagamento')} · ${escapeHtml(payment.forma || 'Forma não informada')}</p>
+                  ${payment.comprovante_nome ? `<span class="fee-history-receipt-name">Comprovante: ${escapeHtml(payment.comprovante_nome)}</span>` : ''}
+                  ${
+                    payment.comprovante_url
+                      ? `<button type="button" class="btn-chip" data-view-receipt="${escapeHtml(payment.comprovante_url)}" data-receipt-name="${escapeHtml(payment.comprovante_nome || '')}">${icons.eye} Ver comprovante</button>`
+                      : ''
+                  }
+                </article>
+              `;
+            })
+            .join('')
+        : '<p class="fee-history-empty-period">Nenhum pagamento registrado neste período.</p>';
+
+      return `
+        <details class="fee-history-entry">
+          <summary>
+            <span class="fee-history-calendar">${icons.calendar}</span>
+            <span class="fee-history-period">
+              <strong>${formatShortCompetencia(period.competencia)}</strong>
+              <span>${latestPayment ? `Pagamento em ${formatDateBR(latestPayment.data)}` : 'Ver detalhes do período'}</span>
+            </span>
+            <span class="badge ${periodBadge}">${periodStatus}</span>
+            <span class="fee-history-chevron">${icons.chevronRight}</span>
+          </summary>
+          <div class="fee-history-payment-list">${paymentDetails}</div>
+        </details>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="page-pad fee-page fee-page--medium">
+      <section class="fee-page-hero">
+        <span class="fee-page-heading-icon">${icons.calendar}</span>
+        <div>
+          <h1>Mensalidades</h1>
+          <p>Acompanhe sua situação e consulte seu histórico de pagamentos.</p>
+        </div>
+      </section>
+
+      <section class="card fee-current-card" aria-label="Resumo da mensalidade">
+        <div class="fee-current-highlight">
+          <span class="fee-current-icon">${icons.wallet}</span>
+          <div class="fee-current-copy">
+            <div class="fee-current-title-row">
+              <h2>Sua Mensalidade</h2>
+              <div class="fee-current-period">
+                <button type="button" class="month-arrow-btn" id="fee-prev-month" aria-label="Mês anterior">${icons.chevronLeft}</button>
+                <span>${formatShortCompetencia(selectedCompetencia)}</span>
+                <button type="button" class="month-arrow-btn" id="fee-next-month" aria-label="Próximo mês">${icons.chevronRight}</button>
+              </div>
+            </div>
+            <strong class="fee-current-amount">${formatBRL(valorTotal)}</strong>
+            <span class="fee-current-due">${icons.calendar} Vencimento: dia ${vencimentoDia} de cada mês</span>
+          </div>
+          <span class="badge ${isPaid ? 'badge--pago' : 'badge--pendente'}">
+            ${isPaid ? icons.check : icons.clock}
+            ${isPaid ? 'Pago' : 'Pendente'}
+          </span>
+        </div>
+
+        <div class="fee-current-breakdown">
+          <div class="fee-current-breakdown-labels">
+            <span>Pago: <strong>${formatBRL(valorPago)}</strong></span>
+            <span>Restante: <strong>${formatBRL(restante)}</strong></span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Percentual da mensalidade paga" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-fill ${isPaid ? 'progress-fill--done' : ''}" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <div class="fee-payment-actions">
+          <button type="button" class="fee-payment-button fee-payment-button--primary" id="btn-register-payment" ${isPaid ? 'disabled' : ''}>
+            ${icons.wallet}<span>${isPaid ? 'Mensalidade quitada' : 'Pagar com Pix'}</span>
+          </button>
+          <button type="button" class="fee-payment-button fee-payment-button--secondary" disabled aria-label="Pagamento recorrente com cartão indisponível">
+            ${icons.card}<span>Cartão (recorrente)</span>
+          </button>
+        </div>
+        <p class="fee-payment-unavailable">Pagamento recorrente com cartão ainda não está disponível.</p>
+      </section>
+
+      <section class="fee-summary-grid" aria-label="Resumo financeiro">
+        <article class="card fee-summary-item">
+          <span class="fee-summary-icon">${icons.calendar}</span>
+          <div><span>Próximo Vencimento</span><strong>${getNextDueDate(vencimentoDia)}</strong></div>
+        </article>
+        <article class="card fee-summary-item">
+          <span class="fee-summary-icon">${icons.card}</span>
+          <div><span>Plano Mensal</span><strong>${formatBRL(valorTotal)}</strong></div>
+        </article>
+        <article class="card fee-summary-item">
+          <span class="fee-summary-icon">${icons.check}</span>
+          <div><span>Situação</span><strong class="fee-summary-status">${isPaid ? 'Pago' : 'Pendente'}</strong></div>
+        </article>
+      </section>
+
+      <section class="card fee-history-card" id="fee-history-list">
+        <div class="fee-history-heading">
+          <h2>${icons.note}<span>Histórico de Pagamentos</span></h2>
+          <button type="button" id="fee-history-toggle" aria-expanded="false">Ver tudo ${icons.chevronRight}</button>
+        </div>
+        <div class="fee-history-list">${historyHtml}</div>
+      </section>
+
+      <aside class="fee-important-note">
+        <span class="fee-important-icon">${icons.info}</span>
+        <div>
+          <strong>Importante</strong>
+          <ul>
+            <li>O valor da mensalidade é de ${formatBRL(valorTotal)}.</li>
+            <li>O vencimento é todo dia ${vencimentoDia} de cada mês.</li>
+            <li>Em caso de dúvidas, utilize “Solicitações à Direção” no menu principal.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  `;
+}
+
 export function renderFeeDetailsView() {
   const { selectedCompetencia, mensalidades, user } = store.state;
   const isAdmin = user?.perfil === 'admin';
   const fee = mensalidades[selectedCompetencia] || {
     competencia: selectedCompetencia,
-    vencimentoDia: 10,
-    valorTotal: 100,
+    vencimentoDia: Number(user?.vencimento_dia) || 10,
+    valorTotal: Number(user?.valor_mensalidade) || 100,
     valorPago: 0,
     status: 'pendente',
     observacoes: 'Mensalidade aberta para esta competência.',
     pagamentos: []
   };
+  const feePayments = Array.isArray(fee.pagamentos) ? fee.pagamentos : [];
+
+  if (!isAdmin) {
+    return renderMediumFeeDetailsView({ selectedCompetencia, mensalidades, user, fee });
+  }
 
   const restante = Math.max(0, fee.valorTotal - fee.valorPago);
   const pct = fee.valorTotal > 0 ? Math.min(100, Math.round((fee.valorPago / fee.valorTotal) * 100)) : 0;
@@ -169,8 +365,8 @@ export function renderFeeDetailsView() {
               <span class="section-title-left">${icons.clock} Histórico de Pagamentos</span>
             </h2>
             ${
-              fee.pagamentos.length > 0
-                ? fee.pagamentos
+              feePayments.length > 0
+                ? feePayments
                     .map((p) => {
                       const st = p.status_validacao || 'validado';
                       const badgeCls =
@@ -226,6 +422,16 @@ export function renderFeeDetailsView() {
 }
 
 export function bindFeeDetailsEvents(container) {
+  container.querySelector('#fee-history-toggle')?.addEventListener('click', (event) => {
+    const entries = Array.from(container.querySelectorAll('.fee-history-entry'));
+    const expand = entries.some((entry) => !entry.open);
+    entries.forEach((entry) => {
+      entry.open = expand;
+    });
+    event.currentTarget.setAttribute('aria-expanded', String(expand));
+    event.currentTarget.innerHTML = `${expand ? 'Recolher' : 'Ver tudo'} ${icons.chevronRight}`;
+  });
+
   container.querySelector('#fee-prev-month')?.addEventListener('click', () => {
     store.state.selectedCompetencia = shiftCompetencia(store.state.selectedCompetencia, -1);
     store.save();
@@ -318,8 +524,8 @@ export function bindFeeDetailsEvents(container) {
     if (!store.state.mensalidades[comp]) {
       store.state.mensalidades[comp] = {
         competencia: comp,
-        vencimentoDia: 10,
-        valorTotal: 100,
+        vencimentoDia: Number(store.state.user?.vencimento_dia) || 10,
+        valorTotal: Number(store.state.user?.valor_mensalidade) || 100,
         valorPago: 0,
         status: 'pendente',
         observacoes: 'Mensalidade aberta.',

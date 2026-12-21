@@ -149,7 +149,7 @@ function getSidebarNavItems(perfil) {
 const ROUTE_TITLES = {
   'admin-dashboard': 'Painel Administrativo',
   'medium-home': 'Início do Médium',
-  'fee-details': 'Detalhes da Mensalidade',
+  'fee-details': 'Mensalidades',
   'fila-gira': 'Fila de Consulentes & Cambono',
   calendar: 'Calendário da Casa',
   mediuns: 'Médiuns, Obrigações e Barcos',

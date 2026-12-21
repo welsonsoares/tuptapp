@@ -544,6 +544,10 @@ export const supabaseService = {
       store.state.mensagensDirecao = msgRes.data;
     }
 
+    if (!isAdmin && Array.isArray(mensRes?.data) && mensRes.data.length === 0) {
+      store.state.mensalidades = {};
+    }
+
     if (Array.isArray(mensRes?.data) && mensRes.data.length > 0) {
       if (!isAdmin) {
         const mapped = {};

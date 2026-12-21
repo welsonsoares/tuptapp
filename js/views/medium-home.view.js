@@ -1,29 +1,32 @@
 import { icons } from '../utils/icons.js';
-import { escapeHtml, formatBRL, formatHorario24, getGreeting } from '../utils/format.js';
+import { escapeHtml, formatBRL, getGreeting } from '../utils/format.js';
 import { store } from '../store.js';
 import { router } from '../router.js';
 
 export function renderMediumHomeView() {
-  const { user, mensalidades, selectedCompetencia, comunicados } = store.state;
+  const { user, mensalidades, selectedCompetencia } = store.state;
   const fee = mensalidades[selectedCompetencia] || Object.values(mensalidades)[0] || {
-    valorTotal: 100,
+    valorTotal: Number(user?.valor_mensalidade) || 100,
     valorPago: 0,
-    vencimentoDia: 10
+    vencimentoDia: Number(user?.vencimento_dia) || 10
   };
   const isActive = store.isActiveUser();
-  const visibleComunicados = comunicados.filter(
-    (c) => (c.visibilidade || 'mediuns') === 'publico' || isActive
-  );
-  const latestNotice = visibleComunicados[0];
   const isPaid = fee.valorPago >= fee.valorTotal;
+  const firstName = escapeHtml(String(user?.nome || 'Médium').trim().split(/\s+/)[0]);
+  const unreadNotifications = store.getUnreadNotificationsCount();
+  const unreadDirectionReplies = store.getUnreadDirectionRepliesCount();
 
   return `
-    <section class="hero-banner hero-banner--medium">
-      <h1>${getGreeting()}, ${escapeHtml(String(user?.nome || 'Médium').trim().split(/\s+/)[0])}</h1>
-      <p>${isActive ? 'Seja bem-vindo(a) à sua casa, o TUPTA.' : 'Cadastro Inativo — acesso restrito apenas à área pública.'}</p>
+    <section class="hero-banner hero-banner--medium medium-home-welcome">
+      <div class="medium-home-avatar" aria-hidden="true">${icons.user}</div>
+      <div class="medium-home-welcome-copy">
+        <h1>${getGreeting()}, ${firstName}!</h1>
+        <p>Que Pai Tomé te abençoe sempre! <span>${icons.sparkles}</span></p>
+        <span class="medium-home-divider" aria-hidden="true"><i></i></span>
+      </div>
     </section>
 
-    <div class="page-pad">
+    <div class="page-pad medium-home-page">
       ${
         !isActive
           ? `<div class="card-soft medium-inactive-notice">
@@ -32,62 +35,85 @@ export function renderMediumHomeView() {
           : ''
       }
 
-      <div class="medium-home-grid">
-        <div class="card fee-highlight-card">
-          <p class="fee-highlight-label">Minha mensalidade</p>
-          <p class="fee-highlight-amount">${formatBRL(fee.valorTotal)}</p>
-          <div class="fee-highlight-meta">
-            <span>Vencimento: dia ${fee.vencimentoDia}</span>
-            <span class="badge ${isPaid ? 'badge--pago' : 'badge--pendente'}">
-              ${isPaid ? icons.check : icons.clock}
-              ${isPaid ? 'Quitada' : 'Pendente'}
-            </span>
+      <section class="card medium-home-fee-card" aria-label="Minha mensalidade">
+        <div class="medium-home-fee-summary">
+          <span class="medium-home-feature-icon">${icons.card}</span>
+          <div class="medium-home-fee-copy">
+            <h2>Minha Mensalidade</h2>
+            <strong class="medium-home-fee-amount">${formatBRL(fee.valorTotal)}</strong>
+            <span class="medium-home-due-date">${icons.calendar} Vencimento: dia ${fee.vencimentoDia}</span>
           </div>
-          <button type="button" class="btn-primary" id="btn-view-fee-details">
-            <span>Ver detalhes</span>
-            <span class="btn-arrow">${icons.arrowRight}</span>
+          <span class="badge ${isPaid ? 'badge--pago' : 'badge--pendente'}">
+            ${isPaid ? icons.check : icons.clock}
+            ${isPaid ? 'Quitada' : 'Pendente'}
+          </span>
+        </div>
+        <button type="button" class="btn-primary medium-home-fee-button" id="btn-view-fee-details">
+          <span>Ver detalhes</span>
+          <span class="btn-arrow">${icons.arrowRight}</span>
+        </button>
+      </section>
+
+      <div class="medium-home-highlights">
+        <button type="button" class="card medium-home-link-row" data-go="comunicados">
+          <span class="medium-home-row-icon">${icons.megaphone}</span>
+          <span class="medium-home-row-copy">
+            <strong>Mural da Casa</strong>
+            <span>Avisos, orientações e comunicados oficiais da Direção.</span>
+          </span>
+          ${unreadNotifications > 0 ? `<span class="medium-home-unread-badge" aria-label="${unreadNotifications} notificações novas">${unreadNotifications}</span>` : ''}
+          <span class="medium-home-row-arrow">${icons.chevronRight}</span>
+        </button>
+
+        <section class="medium-home-notes-card">
+          <span class="medium-home-notes-icon">${icons.note}</span>
+          <div class="medium-home-notes-copy">
+            <h2>Minhas Anotações</h2>
+            <p>Registre ideias, lembretes, estudos e o que for importante para sua caminhada.</p>
+          </div>
+          <button type="button" class="medium-home-notes-button" data-go="profile">${icons.plus} Nova Nota</button>
+        </section>
+
+        <button type="button" class="card medium-home-link-row" data-go="direcao">
+          <span class="medium-home-row-icon">${icons.usersGroup}</span>
+          <span class="medium-home-row-copy">
+            <strong>Solicitações à Direção</strong>
+            <span>Envie dúvidas, pedidos ou necessidades de forma reservada.</span>
+          </span>
+          ${unreadDirectionReplies > 0 ? `<span class="medium-home-unread-badge" aria-label="${unreadDirectionReplies} respostas novas">${unreadDirectionReplies}</span>` : ''}
+          <span class="medium-home-row-arrow">${icons.chevronRight}</span>
+        </button>
+      </div>
+
+      <section class="medium-home-quick-access" aria-labelledby="medium-home-quick-title">
+        <h2 id="medium-home-quick-title">Acesso Rápido <span aria-hidden="true"></span></h2>
+        <div class="medium-home-shortcuts">
+          <button type="button" class="medium-home-shortcut" data-go="profile">
+            <span>${icons.user}</span><strong>Meu Perfil</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="fila-gira">
+            <span>${icons.usersGroup}</span><strong>Quadro da Gira</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="apostila">
+            <span>${icons.bookOpen}</span><strong>Apostila e Estudos</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="profile">
+            <span>${icons.leaf}</span><strong>Ervas e Diário</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut is-unavailable" disabled aria-label="Patrimônio e Materiais, acesso administrativo">
+            <span>${icons.box}</span><strong>Patrimônio e Materiais</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="public-area">
+            <span>${icons.heartHand}</span><strong>Campanhas e Doações</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="apostila">
+            <span>${icons.sparkles}</span><strong>Ritualística da Casa</strong>
+          </button>
+          <button type="button" class="medium-home-shortcut" data-go="menu">
+            <span>${icons.settings}</span><strong>Configurações</strong>
           </button>
         </div>
-
-        <div class="medium-home-actions">
-          <div class="quick-grid-3">
-            <button type="button" class="quick-tile" data-go="apostila">
-              <span class="quick-tile-icon">${icons.book}</span>
-              <span>Apostila</span>
-            </button>
-
-            <button type="button" class="quick-tile" data-go="profile">
-              <span class="quick-tile-icon">${icons.sparkles}</span>
-              <span>Ervas e diário</span>
-            </button>
-
-            <button type="button" class="quick-tile" data-go="direcao">
-              <span class="quick-tile-icon">${icons.message}</span>
-              <span>Direção</span>
-              ${store.getUnreadDirectionRepliesCount() > 0 ? `<span class="quick-tile-badge" aria-label="${store.getUnreadDirectionRepliesCount()} novas">${store.getUnreadDirectionRepliesCount()}</span>` : ''}
-            </button>
-          </div>
-
-          <h2 class="section-title">
-            <span class="section-title-left">${icons.megaphone} Último comunicado</span>
-            <button type="button" data-go="comunicados" aria-label="Ver todos os comunicados">${icons.chevronRight}</button>
-          </h2>
-
-          ${
-            latestNotice
-              ? `
-            <button type="button" class="card notice-preview notice-preview--button" data-go="comunicados">
-              <img src="${escapeHtml(latestNotice.imagem || './assets/gira-cafe.svg')}" alt="${escapeHtml(latestNotice.titulo)}" class="notice-thumb" />
-              <div class="notice-content">
-                <h3>${escapeHtml(latestNotice.titulo)}</h3>
-                <p>${escapeHtml(formatHorario24(latestNotice.resumo))}</p>
-              </div>
-            </button>
-          `
-              : `<div class="empty-state-box">Nenhum comunicado disponível.</div>`
-          }
-        </div>
-      </div>
+      </section>
     </div>
   `;
 }
