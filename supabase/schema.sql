@@ -160,6 +160,72 @@ ALTER TABLE public.eventos_calendario
   ADD COLUMN IF NOT EXISTS imagem_path text,
   ADD COLUMN IF NOT EXISTS imagem_proporcao text NOT NULL DEFAULT '16:9';
 
+-- Datas importantes do calendário da Umbanda de 2027 (seguro para executar novamente)
+INSERT INTO public.eventos_calendario (data, titulo, horario, tipo, descricao, visibilidade)
+SELECT important_date.data,
+       'Data importante — ' || important_date.titulo,
+       '',
+       'evento',
+       important_date.descricao,
+       'publico'
+FROM (
+  VALUES
+    ('2027-01-01'::date, 'Ano-Novo — Homenagem a Oxalá', 'Homenagem a Oxalá.'),
+    ('2027-01-06'::date, 'Dia de Reis', 'Data ligada a Oxalá.'),
+    ('2027-01-14'::date, 'Lavagem do Bonfim', 'Senhor do Bonfim e Oxalá.'),
+    ('2027-01-20'::date, 'Dia de Oxóssi', 'Sincretismo com São Sebastião.'),
+    ('2027-01-21'::date, 'Combate à Intolerância Religiosa', ''),
+    ('2027-02-02'::date, 'Dia de Iemanjá', 'Nossa Senhora dos Navegantes.'),
+    ('2027-02-10'::date, 'Início da Quaresma', 'Período de recolhimento em alguns terreiros.'),
+    ('2027-03-19'::date, 'Xangô Agodô', 'Sincretismo com São José.'),
+    ('2027-03-26'::date, 'Sexta-feira Santa', 'Dia de reflexão.'),
+    ('2027-03-27'::date, 'Sábado de Aleluia', 'Encerramento do recolhimento.'),
+    ('2027-03-28'::date, 'Páscoa', 'Renovação espiritual.'),
+    ('2027-04-19'::date, 'Dia de Logunedé', 'São Expedito em algumas tradições.'),
+    ('2027-04-23'::date, 'Dia de Ogum', 'Sincretismo com São Jorge.'),
+    ('2027-05-13'::date, 'Dia dos Pretos-Velhos', 'Memória da Abolição.'),
+    ('2027-05-24'::date, 'Dia do Povo Cigano', 'Homenagens a Santa Sara Kali.'),
+    ('2027-05-27'::date, 'Homenagens a Oxóssi', 'Corpus Christi.'),
+    ('2027-05-30'::date, 'Dia de Obá', 'Sincretismo com Santa Joana d''Arc.'),
+    ('2027-06-13'::date, 'Homenagens a Exu', 'Santo Antônio.'),
+    ('2027-06-13'::date, 'Ogum — tradição baiana', 'Santo Antônio.'),
+    ('2027-06-24'::date, 'Dia de Xangô', 'São João Batista.'),
+    ('2027-06-29'::date, 'Homenagens a Xangô', 'São Pedro.'),
+    ('2027-07-02'::date, 'Dia dos Caboclos', 'Independência da Bahia.'),
+    ('2027-07-02'::date, 'Homenagens aos Boiadeiros', ''),
+    ('2027-07-07'::date, 'Dia de Zé Pelintra', 'Linha dos Malandros.'),
+    ('2027-07-14'::date, 'Dia de Oxum', 'Nossa Senhora do Carmo.'),
+    ('2027-07-22'::date, 'Homenagens às Pombagiras', 'Maria Padilha.'),
+    ('2027-07-26'::date, 'Dia de Nanã', 'Sant''Ana.'),
+    ('2027-08-15'::date, 'Homenagens a Iemanjá', 'Nossa Senhora da Assunção.'),
+    ('2027-08-16'::date, 'Dia de Obaluaiê e Omolu', 'São Roque.'),
+    ('2027-08-24'::date, 'Dia de Oxumarê', 'São Bartolomeu.'),
+    ('2027-09-27'::date, 'Dia dos Erês', 'Ibejis — São Cosme e São Damião.'),
+    ('2027-09-29'::date, 'Dia de São Miguel Arcanjo', 'Devoção em algumas casas.'),
+    ('2027-09-30'::date, 'Dia de Xangô', 'São Jerônimo.'),
+    ('2027-10-05'::date, 'Dia de Ossaim', 'Orixá das ervas e folhas.'),
+    ('2027-10-07'::date, 'Homenagens aos Pretos-Velhos', 'Nossa Senhora do Rosário.'),
+    ('2027-10-12'::date, 'Dia de Oxum', 'Nossa Senhora Aparecida.'),
+    ('2027-10-28'::date, 'Homenagens a Zé Pelintra', 'Linha dos Malandros.'),
+    ('2027-11-02'::date, 'Dia das Almas', 'Finados — Pretos-Velhos e Omolu.'),
+    ('2027-11-15'::date, 'Dia Nacional da Umbanda', 'Celebração da religião.'),
+    ('2027-11-20'::date, 'Dia da Consciência Negra', 'Ancestralidade e resistência.'),
+    ('2027-11-25'::date, 'Dia dos Baianos e Baianas', 'Tradição de algumas casas.'),
+    ('2027-12-04'::date, 'Dia de Iansã', 'Santa Bárbara.'),
+    ('2027-12-08'::date, 'Dia de Oxum e Iemanjá', 'Nossa Senhora da Conceição.'),
+    ('2027-12-13'::date, 'Dia de Exu', 'Santa Luzia.'),
+    ('2027-12-15'::date, 'Homenagens aos Marinheiros', ''),
+    ('2027-12-17'::date, 'Dia de Omolu', 'São Lázaro.'),
+    ('2027-12-25'::date, 'Dia de Oxalá', 'Natal.'),
+    ('2027-12-31'::date, 'Homenagens a Iemanjá', 'Réveillon.')
+) AS important_date(data, titulo, descricao)
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM public.eventos_calendario AS existing_event
+  WHERE existing_event.data = important_date.data
+    AND existing_event.titulo = 'Data importante — ' || important_date.titulo
+);
+
 -- 1.11 Comunicados da Casa
 CREATE TABLE IF NOT EXISTS public.comunicados (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

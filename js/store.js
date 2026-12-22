@@ -2,6 +2,65 @@ import { initializeSupabase, isSupabaseConfigured } from './supabase-config.js';
 
 const STORAGE_KEY = 'tupta_app_demo_v2';
 
+const importantDates2027 = [
+  ['2027-01-01', 'Ano-Novo — Homenagem a Oxalá', 'Homenagem a Oxalá.'],
+  ['2027-01-06', 'Dia de Reis', 'Data ligada a Oxalá.'],
+  ['2027-01-14', 'Lavagem do Bonfim', 'Senhor do Bonfim e Oxalá.'],
+  ['2027-01-20', 'Dia de Oxóssi', 'Sincretismo com São Sebastião.'],
+  ['2027-01-21', 'Combate à Intolerância Religiosa', ''],
+  ['2027-02-02', 'Dia de Iemanjá', 'Nossa Senhora dos Navegantes.'],
+  ['2027-02-10', 'Início da Quaresma', 'Período de recolhimento em alguns terreiros.'],
+  ['2027-03-19', 'Xangô Agodô', 'Sincretismo com São José.'],
+  ['2027-03-26', 'Sexta-feira Santa', 'Dia de reflexão.'],
+  ['2027-03-27', 'Sábado de Aleluia', 'Encerramento do recolhimento.'],
+  ['2027-03-28', 'Páscoa', 'Renovação espiritual.'],
+  ['2027-04-19', 'Dia de Logunedé', 'São Expedito em algumas tradições.'],
+  ['2027-04-23', 'Dia de Ogum', 'Sincretismo com São Jorge.'],
+  ['2027-05-13', 'Dia dos Pretos-Velhos', 'Memória da Abolição.'],
+  ['2027-05-24', 'Dia do Povo Cigano', 'Homenagens a Santa Sara Kali.'],
+  ['2027-05-27', 'Homenagens a Oxóssi', 'Corpus Christi.'],
+  ['2027-05-30', 'Dia de Obá', "Sincretismo com Santa Joana d'Arc."],
+  ['2027-06-13', 'Homenagens a Exu', 'Santo Antônio.'],
+  ['2027-06-13', 'Ogum — tradição baiana', 'Santo Antônio.'],
+  ['2027-06-24', 'Dia de Xangô', 'São João Batista.'],
+  ['2027-06-29', 'Homenagens a Xangô', 'São Pedro.'],
+  ['2027-07-02', 'Dia dos Caboclos', 'Independência da Bahia.'],
+  ['2027-07-02', 'Homenagens aos Boiadeiros', ''],
+  ['2027-07-07', 'Dia de Zé Pelintra', 'Linha dos Malandros.'],
+  ['2027-07-14', 'Dia de Oxum', 'Nossa Senhora do Carmo.'],
+  ['2027-07-22', 'Homenagens às Pombagiras', 'Maria Padilha.'],
+  ['2027-07-26', 'Dia de Nanã', "Sant'Ana."],
+  ['2027-08-15', 'Homenagens a Iemanjá', 'Nossa Senhora da Assunção.'],
+  ['2027-08-16', 'Dia de Obaluaiê e Omolu', 'São Roque.'],
+  ['2027-08-24', 'Dia de Oxumarê', 'São Bartolomeu.'],
+  ['2027-09-27', 'Dia dos Erês', 'Ibejis — São Cosme e São Damião.'],
+  ['2027-09-29', 'Dia de São Miguel Arcanjo', 'Devoção em algumas casas.'],
+  ['2027-09-30', 'Dia de Xangô', 'São Jerônimo.'],
+  ['2027-10-05', 'Dia de Ossaim', 'Orixá das ervas e folhas.'],
+  ['2027-10-07', 'Homenagens aos Pretos-Velhos', 'Nossa Senhora do Rosário.'],
+  ['2027-10-12', 'Dia de Oxum', 'Nossa Senhora Aparecida.'],
+  ['2027-10-28', 'Homenagens a Zé Pelintra', 'Linha dos Malandros.'],
+  ['2027-11-02', 'Dia das Almas', 'Finados — Pretos-Velhos e Omolu.'],
+  ['2027-11-15', 'Dia Nacional da Umbanda', 'Celebração da religião.'],
+  ['2027-11-20', 'Dia da Consciência Negra', 'Ancestralidade e resistência.'],
+  ['2027-11-25', 'Dia dos Baianos e Baianas', 'Tradição de algumas casas.'],
+  ['2027-12-04', 'Dia de Iansã', 'Santa Bárbara.'],
+  ['2027-12-08', 'Dia de Oxum e Iemanjá', 'Nossa Senhora da Conceição.'],
+  ['2027-12-13', 'Dia de Exu', 'Santa Luzia.'],
+  ['2027-12-15', 'Homenagens aos Marinheiros', ''],
+  ['2027-12-17', 'Dia de Omolu', 'São Lázaro.'],
+  ['2027-12-25', 'Dia de Oxalá', 'Natal.'],
+  ['2027-12-31', 'Homenagens a Iemanjá', 'Réveillon.']
+].map(([data, titulo, descricao], index) => ({
+  id: `ev-2027-important-${String(index + 1).padStart(2, '0')}`,
+  data,
+  titulo: `Data importante — ${titulo}`,
+  horario: '',
+  tipo: 'evento',
+  visibilidade: 'publico',
+  descricao
+}));
+
 const initialSeed = {
   user: null, // { uid, nome, email, perfil: 'admin' | 'medium', role: 'consulente' | 'pre_medium' | 'medium' | 'admin', status: 'ativo' | 'inativo', funcaoCasa, telefone, data_nascimento, endereco, cep, sexo, orixas_guias, diario_espiritual }
   selectedCompetencia: '2026-11',
@@ -544,7 +603,8 @@ const initialSeed = {
       tipo: 'gira',
       visibilidade: 'publico',
       descricao: 'Evento beneficente aberto à comunidade para arrecadação em prol do terreno próprio do TUPTA.'
-    }
+    },
+    ...importantDates2027
   ],
   presencaGiras: [
     {

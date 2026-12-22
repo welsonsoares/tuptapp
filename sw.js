@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tupta-app-shell-v22';
+const CACHE_NAME = 'tupta-app-shell-v23';
 
 const APP_SHELL_ASSETS = [
   './',
