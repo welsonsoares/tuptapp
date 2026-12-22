@@ -530,6 +530,7 @@ const initialSeed = {
     mensalidadesPendentes: 6,
     totalRecebidoMes: 1800
   },
+  adminMensalidadesList: [],
   mensalidades: {
     '2026-11': {
       competencia: '2026-11',

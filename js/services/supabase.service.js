@@ -1476,13 +1476,52 @@ export const supabaseService = {
     return validatePixReceiptFile(file);
   },
 
-  async registerPaymentWithReceipt({ competencia, valor, forma, observacao, file, targetMediumId = '' }) {
+  async registerPaymentWithReceipt({
+    competencia,
+    valor,
+    forma,
+    observacao,
+    file,
+    targetMediumId = '',
+    dataPagamento = ''
+  }) {
     const user = store.state.user;
     if (!user) return { ok: false, error: 'Usuário não autenticado.' };
 
     const isAdmin = user.perfil === 'admin';
+    const amount = Number(valor);
+    if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: 'Informe um valor válido.' };
+    if (isAdmin && !targetMediumId) return { ok: false, error: 'Selecione o médium pagador.' };
+    if (isAdmin && !file) return { ok: false, error: 'Anexe o comprovante do Pix para registrar o pagamento.' };
+    const paymentDate = dataPagamento || new Date().toISOString().slice(0, 10);
+    const parsedPaymentDate = new Date(`${paymentDate}T00:00:00Z`);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) ||
+      Number.isNaN(parsedPaymentDate.getTime()) ||
+      parsedPaymentDate.toISOString().slice(0, 10) !== paymentDate
+    ) {
+      return { ok: false, error: 'Informe uma data de recebimento válida.' };
+    }
+
     const effectiveMediumId = isAdmin && targetMediumId ? targetMediumId : user.uid;
     const targetMed = store.state.mediums.find((m) => m.id === effectiveMediumId);
+    if (isAdmin && !targetMed) return { ok: false, error: 'Médium selecionado não encontrado.' };
+
+    const adminFee = isAdmin
+      ? (store.state.adminMensalidadesList || []).find(
+          (row) => row.medium_id === effectiveMediumId && row.competencia === competencia
+        )
+      : null;
+    if (isAdmin) {
+      const total = Number(adminFee?.valor_total ?? targetMed?.valorPadrao ?? 100);
+      const validatedAmount = (adminFee?.pagamentos_mensalidade || [])
+        .filter((payment) => (payment.status_validacao || 'validado') === 'validado')
+        .reduce((sum, payment) => sum + Number(payment.valor || 0), 0);
+      const alreadyPaid = Math.min(total, Math.max(Number(adminFee?.valor_pago || 0), validatedAmount));
+      if (amount > Math.max(0, total - alreadyPaid)) {
+        return { ok: false, error: 'O valor informado excede o saldo restante da mensalidade.' };
+      }
+    }
 
     let validatedReceipt = null;
     if (file) {
@@ -1540,8 +1579,9 @@ export const supabaseService = {
       const { error: payErr } = await client.from('pagamentos_mensalidade').insert({
         mensalidade_id: mensalidadeId,
         medium_id: effectiveMediumId,
-        valor: Number(valor),
+        valor: amount,
         forma_pagamento: forma,
+        data_pagamento: paymentDate,
         observacoes: observacao || '',
         comprovante_url: comprovanteUrl || null,
         status_validacao: isAdmin ? 'validado' : 'pendente',
@@ -1554,6 +1594,56 @@ export const supabaseService = {
         await this.syncAuthenticatedData();
         return { ok: true };
       }
+    }
+
+    if (isAdmin) {
+      const records = Array.isArray(store.state.adminMensalidadesList) ? store.state.adminMensalidadesList : [];
+      store.state.adminMensalidadesList = records;
+      let monthly = records.find(
+        (row) => row.medium_id === effectiveMediumId && row.competencia === competencia
+      );
+      if (!monthly) {
+        monthly = {
+          id: `demo-fee-${effectiveMediumId}-${competencia}`,
+          medium_id: effectiveMediumId,
+          competencia,
+          vencimento_dia: targetMed.vencimentoDia || 10,
+          valor_total: targetMed.valorPadrao || 100,
+          valor_pago: 0,
+          status: 'pendente',
+          pagamentos_mensalidade: []
+        };
+        records.push(monthly);
+      }
+      if (!Array.isArray(monthly.pagamentos_mensalidade)) monthly.pagamentos_mensalidade = [];
+      const validatedAmount = monthly.pagamentos_mensalidade
+        .filter((payment) => (payment.status_validacao || 'validado') === 'validado')
+        .reduce((sum, payment) => sum + Number(payment.valor || 0), 0);
+      const paidBefore = Math.min(
+        Number(monthly.valor_total || 0),
+        Math.max(Number(monthly.valor_pago || 0), validatedAmount)
+      );
+      const wasPaid = Number(monthly.valor_total || 0) > 0 && paidBefore >= Number(monthly.valor_total || 0);
+      monthly.pagamentos_mensalidade.unshift({
+        id: `demo-payment-${Date.now()}`,
+        mensalidade_id: monthly.id,
+        medium_id: effectiveMediumId,
+        valor: amount,
+        forma_pagamento: forma,
+        data_pagamento: paymentDate,
+        observacoes: observacao || '',
+        comprovante_url: comprovanteUrl || null,
+        status_validacao: 'validado'
+      });
+      monthly.valor_pago = Math.min(Number(monthly.valor_total || 0), paidBefore + amount);
+      monthly.status = monthly.valor_pago >= Number(monthly.valor_total || 0) ? 'pago' : 'parcial';
+      if (!wasPaid && monthly.status === 'pago') {
+        store.state.adminStats.mensalidadesPagas += 1;
+        store.state.adminStats.mensalidadesPendentes = Math.max(0, store.state.adminStats.mensalidadesPendentes - 1);
+      }
+      store.state.adminStats.totalRecebidoMes += amount;
+      store.save();
+      return { ok: true };
     }
 
     const obsWithMember =
