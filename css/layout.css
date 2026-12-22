@@ -275,11 +275,11 @@
   }
 
   .app-sidebar {
-    width: 284px;
+    width: 220px;
     flex-shrink: 0;
-    background: linear-gradient(180deg, var(--bg-surface) 0%, #FFFCF6 100%);
-    border-right: 1px solid var(--border-soft);
-    box-shadow: var(--shadow-sidebar);
+    background: linear-gradient(180deg, #FBF5EA 0%, #FFF9EF 62%, #F8EEDD 100%);
+    border-right: 1px solid #E8D8BD;
+    box-shadow: 3px 0 16px rgba(74, 45, 22, 0.045);
     display: flex;
     flex-direction: column;
     position: sticky;
@@ -290,111 +290,109 @@
   }
 
   .sidebar-brand {
-    padding: 22px 20px 20px;
-    border-bottom: 1px solid var(--border-soft);
+    padding: 17px 12px 15px;
+    border-bottom: 1px solid rgba(107, 63, 29, 0.12);
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 8px;
   }
 
   .sidebar-brand img {
-    width: 48px;
-    height: 48px;
-    padding: 3px;
-    border-radius: 15px;
-    background: var(--bg-card-soft);
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border-radius: 12px;
+    background: rgba(255, 253, 249, 0.72);
     object-fit: contain;
     flex-shrink: 0;
   }
 
   .sidebar-brand-title {
     font-family: var(--font-display);
-    font-size: 1.15rem;
+    font-size: 1rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--text-primary);
+    letter-spacing: 0.045em;
+    color: var(--brand-brown-dark);
   }
 
   .sidebar-brand-sub {
-    font-size: 0.72rem;
+    font-size: 0.64rem;
     color: var(--text-secondary);
     line-height: 1.25;
     margin-top: 2px;
   }
 
   .sidebar-nav {
-    padding: 18px 12px;
+    min-height: 0;
+    padding: 12px 9px;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 3px;
     flex: 1;
     overflow-y: auto;
   }
 
   .sidebar-nav-group {
-    padding: 16px 12px 6px;
-    color: var(--text-muted);
-    font-size: 0.67rem;
-    font-weight: 800;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    display: none;
   }
 
   .sidebar-link {
     width: 100%;
-    min-height: 46px;
-    padding: 10px 14px;
-    border-radius: 13px;
+    min-height: 41px;
+    padding: 8px 10px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    font-size: 0.9rem;
+    gap: 9px;
+    font-size: 0.78rem;
     font-weight: 600;
-    color: var(--text-secondary);
+    color: #4B3827;
     text-align: left;
     transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
   }
 
   .sidebar-link > span:first-child {
-    width: 22px;
-    height: 22px;
+    width: 19px;
+    height: 19px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
   }
 
+  .sidebar-link svg { width: 18px; height: 18px; }
+
   .sidebar-link:hover {
-    background: var(--bg-card-soft);
-    color: var(--text-primary);
-  }
-
-  .sidebar-link.is-active {
-    background: linear-gradient(90deg, #F5E8D1 0%, #FAF4E9 100%);
-    color: var(--brand-brown);
-    font-weight: 800;
-    box-shadow: inset 3px 0 0 var(--brand-gold);
-  }
-
-  .sidebar-link.is-active > span:first-child {
+    background: rgba(107, 63, 29, 0.08);
     color: var(--brand-brown-dark);
   }
 
+  .sidebar-link.is-active {
+    background: var(--brand-brown);
+    color: #FFFDF9;
+    font-weight: 800;
+    box-shadow: inset 3px 0 0 var(--brand-gold-bright), 0 3px 8px rgba(82, 46, 19, 0.13);
+  }
+
+  .sidebar-link.is-active > span:first-child {
+    color: #FFFDF9;
+  }
+
   .sidebar-user-box {
-    margin: 12px;
-    padding: 13px;
-    border-radius: var(--radius-md);
-    background: var(--bg-card-soft);
-    border: 1px solid var(--border-soft);
+    margin: 7px 9px 5px;
+    padding: 9px;
+    border-radius: 11px;
+    background: rgba(255, 253, 249, 0.72);
+    border: 1px solid rgba(107, 63, 29, 0.12);
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
   }
 
   .sidebar-user-meta {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
   }
 
@@ -405,7 +403,7 @@
   .sidebar-user-name {
     overflow: hidden;
     color: var(--text-primary);
-    font-size: 0.86rem;
+    font-size: 0.76rem;
     font-weight: 800;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -414,18 +412,26 @@
   .sidebar-user-role {
     overflow: hidden;
     color: var(--text-secondary);
-    font-size: 0.74rem;
+    font-size: 0.66rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .sidebar-logout {
-    min-height: 38px;
-    font-size: 0.8rem;
+    min-height: 32px;
+    font-size: 0.72rem;
   }
 
   .sidebar-wave {
-    margin-top: 4px;
+    flex: 0 0 162px;
+    min-height: 162px;
+    margin: 0;
+    padding: 0;
+    background: url('../assets/fundo-tupta.jpeg') right top / 100% auto no-repeat;
+  }
+
+  .sidebar-wave > * {
+    display: none;
   }
 
   .bottom-nav {
