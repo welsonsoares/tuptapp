@@ -1,6 +1,11 @@
 import { initializeSupabase, isSupabaseConfigured } from './supabase-config.js';
 
 const STORAGE_KEY = 'tupta_app_demo_v2';
+const IMPORTANT_DATE_TITLE_PREFIX = /^Data importante\s*[—–-]\s*/i;
+
+export function cleanCalendarEventTitle(title) {
+  return String(title || '').replace(IMPORTANT_DATE_TITLE_PREFIX, '');
+}
 
 const importantDates2027 = [
   ['2027-01-01', 'Ano-Novo — Homenagem a Oxalá', 'Homenagem a Oxalá.'],
@@ -54,7 +59,7 @@ const importantDates2027 = [
 ].map(([data, titulo, descricao], index) => ({
   id: `ev-2027-important-${String(index + 1).padStart(2, '0')}`,
   data,
-  titulo: `Data importante — ${titulo}`,
+  titulo,
   horario: '',
   tipo: 'evento',
   visibilidade: 'publico',
@@ -762,6 +767,10 @@ function loadState() {
     return {
       ...cloneData(initialSeed),
       ...parsed,
+      eventos: (Array.isArray(parsed.eventos) ? parsed.eventos : cloneData(initialSeed.eventos)).map((event) => ({
+        ...event,
+        titulo: cleanCalendarEventTitle(event.titulo)
+      })),
       houseConfig: cloneData(initialSeed.houseConfig),
       adminStats: { ...cloneData(initialSeed.adminStats), ...(parsed.adminStats || {}) },
       notificacoesApp: Array.isArray(parsed.notificacoesApp) ? parsed.notificacoesApp : cloneData(initialSeed.notificacoesApp),

@@ -212,7 +212,7 @@ function generateTempPassword() {
   }
   return pass;
 }
-import { store } from '../store.js';
+import { cleanCalendarEventTitle, store } from '../store.js';
 
 const PROFILE_PHOTOS_BUCKET = 'profile-photos';
 const PROFILE_PHOTO_PATH = (userId) => `${userId}/profile-picture`;
@@ -234,7 +234,7 @@ function mapCalendarEvent(row, client) {
   return {
     id: row.id,
     data: row.data,
-    titulo: row.titulo,
+    titulo: cleanCalendarEventTitle(row.titulo),
     horario: row.horario || '',
     tipo: row.tipo || 'gira',
     visibilidade: row.visibilidade || 'publico',

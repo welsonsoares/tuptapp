@@ -163,7 +163,7 @@ ALTER TABLE public.eventos_calendario
 -- Datas importantes do calendário da Umbanda de 2027 (seguro para executar novamente)
 INSERT INTO public.eventos_calendario (data, titulo, horario, tipo, descricao, visibilidade)
 SELECT important_date.data,
-       'Data importante — ' || important_date.titulo,
+       important_date.titulo,
        '',
        'evento',
        important_date.descricao,
@@ -223,8 +223,17 @@ WHERE NOT EXISTS (
   SELECT 1
   FROM public.eventos_calendario AS existing_event
   WHERE existing_event.data = important_date.data
-    AND existing_event.titulo = 'Data importante — ' || important_date.titulo
+    AND existing_event.titulo IN (
+      important_date.titulo,
+      'Data importante — ' || important_date.titulo
+    )
 );
+
+UPDATE public.eventos_calendario
+SET titulo = regexp_replace(titulo, '^Data importante[[:space:]]*[—–-][[:space:]]*', '')
+WHERE data >= DATE '2027-01-01'
+  AND data < DATE '2028-01-01'
+  AND titulo ~ '^Data importante[[:space:]]*[—–-][[:space:]]*';
 
 -- 1.11 Comunicados da Casa
 CREATE TABLE IF NOT EXISTS public.comunicados (
