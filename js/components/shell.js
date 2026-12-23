@@ -320,10 +320,7 @@ export function bindShellEvents(container) {
   });
 
   container.querySelector('[data-action="logout"]')?.addEventListener('click', async () => {
-    if (isSupabaseConfigured() && supabase) {
-      await supabase.auth.signOut().catch(() => null);
-    }
-    store.logout();
+    await store.signOutSupabase();
     router.navigate('public-area', { resetHistory: true });
     showToast('Sessão encerrada.');
   });

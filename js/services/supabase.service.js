@@ -1662,8 +1662,23 @@ export const supabaseService = {
 
   async validatePayment(competencia, pagamentoId, statusValidacao) {
     const fee = store.state.mensalidades[competencia];
-    const pag = fee?.pagamentos.find((p) => p.id === pagamentoId);
-    if (!pag) return { ok: false, error: 'Pagamento não encontrado.' };
+    const pag = fee?.pagamentos?.find((p) => p.id === pagamentoId) || null;
+    const adminRows = Array.isArray(store.state.adminMensalidadesList) ? store.state.adminMensalidadesList : [];
+    const adminRow =
+      adminRows.find(
+        (row) => row.competencia === competencia && (row.pagamentos_mensalidade || []).some((p) => p.id === pagamentoId)
+      ) ||
+      adminRows.find((row) => (row.pagamentos_mensalidade || []).some((p) => p.id === pagamentoId)) ||
+      null;
+    const adminPag = adminRow?.pagamentos_mensalidade?.find((p) => p.id === pagamentoId) || null;
+
+    if (!pag && !adminPag) return { ok: false, error: 'Pagamento não encontrado.' };
+    if (store.state.user?.perfil !== 'admin') {
+      return { ok: false, error: 'Somente a Administração pode validar pagamentos.' };
+    }
+
+    const targetAmount = Number((pag || adminPag)?.valor || 0);
+    const prevStatus = (pag || adminPag)?.status_validacao;
 
     const client = getSupabaseClient();
     if (client) {
@@ -1678,28 +1693,32 @@ export const supabaseService = {
       if (error) return { ok: false, error: error.message };
     }
 
-    const prevStatus = pag.status_validacao;
-    pag.status_validacao = statusValidacao;
-    if (statusValidacao === 'validado' && prevStatus !== 'validado') {
-      fee.valorPago = Math.min(fee.valorTotal, fee.valorPago + pag.valor);
-      pag.descricao = fee.valorPago >= fee.valorTotal ? 'Quitação validada' : 'Pagamento parcial validado';
-      store.state.adminStats.totalRecebidoMes += pag.valor;
-    } else if (statusValidacao === 'rejeitado') {
-      pag.descricao = 'Comprovante recusado pela Direção';
+    if (pag && fee) {
+      pag.status_validacao = statusValidacao;
+      if (statusValidacao === 'validado' && prevStatus !== 'validado') {
+        fee.valorPago = Math.min(fee.valorTotal, Number(fee.valorPago || 0) + targetAmount);
+        pag.descricao = fee.valorPago >= fee.valorTotal ? 'Quitação validada' : 'Pagamento parcial validado';
+        store.state.adminStats.totalRecebidoMes += targetAmount;
+      } else if (statusValidacao === 'rejeitado') {
+        pag.descricao = 'Comprovante recusado pela Direção';
+      }
+      const restante = Math.max(0, fee.valorTotal - fee.valorPago);
+      fee.status = restante === 0 ? 'pago' : fee.valorPago > 0 ? 'parcial' : 'pendente';
     }
-    const restante = Math.max(0, fee.valorTotal - fee.valorPago);
-    fee.status = restante === 0 ? 'pago' : fee.valorPago > 0 ? 'parcial' : 'pendente';
-    if (Array.isArray(store.state.adminMensalidadesList)) {
-      store.state.adminMensalidadesList.forEach((row) => {
-        const match = (row.pagamentos_mensalidade || []).find((p) => p.id === pagamentoId);
-        if (match) {
-          match.status_validacao = statusValidacao;
-          if (statusValidacao === 'validado' && prevStatus !== 'validado') {
-            row.valor_pago = Math.min(Number(row.valor_total || 0), Number(row.valor_pago || 0) + pag.valor);
-          }
-        }
-      });
+
+    if (adminRow && adminPag) {
+      adminPag.status_validacao = statusValidacao;
+      if (statusValidacao === 'validado' && prevStatus !== 'validado') {
+        adminRow.valor_pago = Math.min(Number(adminRow.valor_total || 0), Number(adminRow.valor_pago || 0) + targetAmount);
+        if (!pag) store.state.adminStats.totalRecebidoMes += targetAmount;
+      } else if (statusValidacao === 'rejeitado') {
+        adminPag.observacoes = adminPag.observacoes || 'Comprovante recusado pela Direção';
+      }
+      const rowTotal = Number(adminRow.valor_total || 0);
+      const rowPaid = Number(adminRow.valor_pago || 0);
+      adminRow.status = rowTotal > 0 && rowPaid >= rowTotal ? 'pago' : rowPaid > 0 ? 'parcial' : 'pendente';
     }
+
     store.recomputeAdminStats();
     store.save();
     return { ok: true };
@@ -2390,6 +2409,9 @@ export const supabaseService = {
   },
 
   async reconcileStatementEntry(payload) {
+    if (store.state.user?.perfil !== 'admin') {
+      return { ok: false, error: 'Apenas a Direção pode conciliar extratos.' };
+    }
     const res = store.reconciliarExtratoItem(payload);
     if (!res.ok) return res;
 
@@ -2449,6 +2471,9 @@ export const supabaseService = {
   },
 
   async dispatchNotification({ destinatarioId = null, categoria = 'geral', titulo, mensagem, rotaDestino = 'medium-home', sendPush = true }) {
+    if (store.state.user?.perfil !== 'admin') {
+      return { ok: false, error: 'Apenas a Direção pode disparar notificações.' };
+    }
     const record = store.adicionarNotificacaoApp({
       destinatarioId,
       categoria,
@@ -2484,6 +2509,9 @@ export const supabaseService = {
   },
 
   async saveReminderRule(chave, patch) {
+    if (store.state.user?.perfil !== 'admin') {
+      return { ok: false, error: 'Apenas a Direção pode alterar regras de lembretes.' };
+    }
     const updated = store.atualizarRegraLembrete(chave, patch);
     if (!updated) return { ok: false, error: 'Regra de lembrete não encontrada.' };
     const client = getSupabaseClient();

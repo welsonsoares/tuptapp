@@ -23,19 +23,31 @@ export function formatBRL(value) {
 }
 
 export function formatCompetencia(ym) {
-  const [year, month] = ym.split('-').map(Number);
+  const match = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  if (!match) return String(ym || '—');
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12) return String(ym || '—');
   return `${MONTHS_PT[month - 1]}/${year}`;
 }
 
 export function shiftCompetencia(ym, delta) {
-  const [year, month] = ym.split('-').map(Number);
+  const match = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  if (!match) return String(ym || '');
+  const year = Number(match[1]);
+  const month = Number(match[2]);
   const date = new Date(year, month - 1 + delta, 1);
   const nextMonth = String(date.getMonth() + 1).padStart(2, '0');
   return `${date.getFullYear()}-${nextMonth}`;
 }
 
 export function formatDayMonthPill(isoDate) {
-  const [, month, day] = isoDate.split('-').map(Number);
+  const clean = String(isoDate || '').slice(0, 10);
+  const parts = clean.split('-').map(Number);
+  if (parts.length !== 3 || !parts[1] || !parts[2] || parts[1] < 1 || parts[1] > 12) {
+    return { day: '--', month: '---' };
+  }
+  const [, month, day] = parts;
   return {
     day: String(day).padStart(2, '0'),
     month: MONTHS_SHORT[month - 1]

@@ -35,8 +35,11 @@ import {
 const appRoot = document.getElementById('app');
 
 function navigateToResetPasswordScreen() {
+  if (router.current === 'reset-password') {
+    renderScreen('reset-password');
+    return;
+  }
   router.navigate('reset-password', { resetHistory: true });
-  renderScreen('reset-password');
 }
 
 function openPasswordRecoveryModal() {
@@ -57,7 +60,13 @@ function openPasswordRecoveryModal() {
       root.querySelector('#recovery-password-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const password = root.querySelector('#new-recovery-pass').value;
-        const { error } = await supabase.auth.updateUser({ password });
+        const client = (await initializeSupabase().catch(() => null)) || supabase;
+        if (!client) {
+          close();
+          showToast('Serviço de autenticação indisponível.');
+          return;
+        }
+        const { error } = await client.auth.updateUser({ password });
         close();
         if (error) {
           showToast(`Erro ao atualizar senha: ${error.message}`);
@@ -75,6 +84,7 @@ function renderScreen(route) {
   if (route === 'public-area') {
     appRoot.innerHTML = renderPublicView();
     bindPublicEvents(appRoot);
+    enhanceForms(appRoot);
     return;
   }
 
@@ -105,12 +115,18 @@ function renderScreen(route) {
   if (!store.state.user || route === 'login') {
     appRoot.innerHTML = renderLoginView();
     bindLoginEvents(appRoot);
+    enhanceForms(appRoot);
     return;
   }
 
   let contentHtml = '';
   let showBack = false;
   let bindView = null;
+
+  if (route === 'admin-dashboard' && store.state.user.perfil !== 'admin') {
+    route = 'medium-home';
+    router.current = 'medium-home';
+  }
 
   switch (route) {
     case 'admin-dashboard':

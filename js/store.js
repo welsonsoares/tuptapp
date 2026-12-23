@@ -1075,7 +1075,7 @@ export const store = {
       ordem: nextOrder,
       criadoEm: hora
     };
-    list.push(item);
+    this.state.filaGira.atendimentos.push(item);
     this.save();
     return item;
   },

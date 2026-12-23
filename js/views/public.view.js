@@ -29,7 +29,8 @@ async function copyText(text) {
 function getNextPublicEvent(publicEvents) {
   if (!Array.isArray(publicEvents) || publicEvents.length === 0) return null;
   const sorted = [...publicEvents].sort((a, b) => String(a.data || '').localeCompare(String(b.data || '')));
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   return sorted.find((ev) => String(ev.data || '') >= today) || sorted[0];
 }
 
@@ -322,6 +323,11 @@ export function renderPublicView() {
 export function bindPublicEvents(container) {
   const goToLogin = () => {
     publicScreenState = 'home';
+    const user = store.state.user;
+    if (user && user.status !== 'inativo') {
+      router.navigate(user.perfil === 'admin' ? 'admin-dashboard' : 'medium-home', { resetHistory: true });
+      return;
+    }
     router.navigate('login', { resetHistory: true });
   };
 

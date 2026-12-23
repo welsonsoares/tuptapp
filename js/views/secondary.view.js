@@ -526,6 +526,17 @@ function getFilteredCaixaByPeriodo(fluxoCaixa, periodo) {
 }
 
 export function renderReportsPlaceholderView() {
+  if (store.state.user?.perfil !== 'admin') {
+    return `
+      <div class="page-pad">
+        <div class="card empty-state-box">
+          <strong>Acesso Restrito</strong>
+          <p style="margin:8px 0 0">O balancete financeiro, fluxo de caixa e conciliação bancária são exclusivos da Direção.</p>
+        </div>
+      </div>
+    `;
+  }
+
   const { adminStats, fluxoCaixa = [], fundoTerrenoMeta = 25000 } = store.state;
   const itemsPeriodo = getFilteredCaixaByPeriodo(fluxoCaixa, balancetePeriodo);
   const totalEntradas = itemsPeriodo.filter((i) => i.tipo === 'entrada').reduce((s, i) => s + Number(i.valor || 0), 0);

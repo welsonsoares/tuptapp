@@ -141,6 +141,12 @@ function bindCalendarEventForm(root, close, event = null) {
   const imagePreviewElement = root.querySelector('#ev-image-preview');
   const imagePlaceholder = root.querySelector('#ev-image-placeholder');
   let previewObjectUrl = '';
+  const revokePreviewObjectUrl = () => {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = '';
+    }
+  };
   imageRatio?.addEventListener('change', () => {
     if (imagePreview) imagePreview.dataset.ratio = imageRatio.value;
   });
@@ -242,17 +248,22 @@ function bindCalendarEventForm(root, close, event = null) {
       }
     } catch (error) {
       showToast(`Não foi possível salvar o evento: ${error.message || 'Tente novamente.'}`);
-    } finally {
+      } finally {
       submitButton.disabled = false;
     }
   });
+  return revokePreviewObjectUrl;
 }
 
 function openCalendarEventEditor(event) {
+  let cleanupPreview = null;
   openModal({
     title: 'Editar Evento do Calendário',
     bodyHtml: renderCalendarEventForm(event),
-    onMount: (root, close) => bindCalendarEventForm(root, close, event)
+    onMount: (root, close) => {
+      cleanupPreview = bindCalendarEventForm(root, close, event);
+    },
+    onClose: () => cleanupPreview?.()
   });
 }
 
@@ -486,21 +497,33 @@ export function bindCalendarEvents(container) {
   });
 
   container.querySelector('#btn-new-event')?.addEventListener('click', () => {
+    let cleanupPreview = null;
     openModal({
       title: 'Novo Evento no Calendário',
       bodyHtml: renderCalendarEventForm(),
-      onMount: (root, close) => bindCalendarEventForm(root, close)
+      onMount: (root, close) => {
+        cleanupPreview = bindCalendarEventForm(root, close);
+      },
+      onClose: () => cleanupPreview?.()
     });
   });
 
   container.querySelector('#cal-prev-month')?.addEventListener('click', () => {
-    store.state.selectedCalendarMonth = shiftCompetencia(store.state.selectedCalendarMonth, -1);
+    const nextYm = shiftCompetencia(store.state.selectedCalendarMonth, -1);
+    const [y, m] = nextYm.split('-').map(Number);
+    const maxDays = new Date(y, m, 0).getDate();
+    store.state.selectedCalendarMonth = nextYm;
+    if (store.state.selectedCalendarDay > maxDays) store.state.selectedCalendarDay = maxDays;
     store.save();
     router.render();
   });
 
   container.querySelector('#cal-next-month')?.addEventListener('click', () => {
-    store.state.selectedCalendarMonth = shiftCompetencia(store.state.selectedCalendarMonth, 1);
+    const nextYm = shiftCompetencia(store.state.selectedCalendarMonth, 1);
+    const [y, m] = nextYm.split('-').map(Number);
+    const maxDays = new Date(y, m, 0).getDate();
+    store.state.selectedCalendarMonth = nextYm;
+    if (store.state.selectedCalendarDay > maxDays) store.state.selectedCalendarDay = maxDays;
     store.save();
     router.render();
   });
